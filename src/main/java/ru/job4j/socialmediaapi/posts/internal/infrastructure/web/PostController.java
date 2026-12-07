@@ -26,7 +26,8 @@ import java.util.UUID;
  * <p>
  * Автор при создании, изменении и удалении — текущий пользователь из {@link CurrentUserProvider};
  * из тела или параметров запроса он не берётся. Чтение публичное: пользователь не нужен.
- * Ошибки ({@code 400}, {@code 404}) отвечает {@code PostExceptionHandler}, {@code 401} — общий обработчик.
+ * На прикладные отказы ({@code 404}, {@code 400} — неполный курсор) отвечает {@link PostExceptionHandler},
+ * на технические ошибки запроса ({@code 400}) и {@code 401} — общий {@code GlobalExceptionHandler}.
  */
 @RestController
 @RequiredArgsConstructor
@@ -57,8 +58,8 @@ public class PostController implements PostApi {
     private final PostWebMapper mapper;
 
     /**
-     * {@code 200} with the published post. A missing or deleted post ({@code 404}) and an id
-     * that is not a UUID ({@code 400}) are answered by {@code PostExceptionHandler}.
+     * {@code 200} с опубликованным постом. На отсутствующий или удалённый пост ({@code 404}) отвечает
+     * {@link PostExceptionHandler}, на id не UUID ({@code 400}) — {@code GlobalExceptionHandler}.
      *
      * @param postId id of the post
      * @return the post

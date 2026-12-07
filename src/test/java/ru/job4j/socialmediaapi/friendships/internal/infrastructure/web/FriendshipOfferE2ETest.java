@@ -16,6 +16,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import ru.job4j.socialmediaapi.E2ETest;
+import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
+import ru.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipOfferJpaRepository;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.AcceptFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.RejectFriendshipOfferWebRequest;
@@ -28,6 +30,7 @@ import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -81,6 +84,10 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
     /** HTTP-клиент, привязанный к случайному порту запущенного приложения. */
     @Autowired
     private TestRestTemplate restTemplate;
+
+    /** Репозиторий заявок: готовит заявку в БД в обход API и читает её после запроса. */
+    @Autowired
+    private FriendshipOfferJpaRepository offerRepository;
 
     @Nested
     @DisplayName("POST /create")
@@ -152,6 +159,27 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
 
             expectError(create(fromUserId, toUserId), HttpStatus.CONFLICT, ALREADY_REJECTED);
             expectError(create(toUserId, fromUserId), HttpStatus.CONFLICT, ALREADY_REJECTED);
+        }
+
+        @Test
+        @DisplayName("Заявка пары уже REJECTED в БД: 409 FRIENDSHIP_OFFER_ALREADY_REJECTED, заявка не изменилась")
+        void whenRejectedOfferSavedThenCreateConflictAndOfferKept() {
+            var offerId = UUID.randomUUID();
+            var fromUserId = UUID.randomUUID();
+            var toUserId = UUID.randomUUID();
+            var decidedAt = Instant.parse("2026-01-15T10:00:00.123456Z");
+            offerRepository.create(offerId, fromUserId, toUserId, FriendshipOfferStatus.REJECTED.name(), decidedAt);
+            var saved = offerRepository.findById(offerId).orElseThrow();
+            assertThat(saved.getStatus()).isEqualTo(FriendshipOfferStatus.REJECTED);
+            assertThat(saved.getCreatedAt()).isEqualTo(decidedAt);
+            assertThat(saved.getUpdatedAt()).isEqualTo(decidedAt);
+
+            expectError(create(fromUserId, toUserId), HttpStatus.CONFLICT, ALREADY_REJECTED);
+
+            assertThat(offerRepository.findById(offerId))
+                    .get()
+                    .usingRecursiveComparison()
+                    .isEqualTo(saved);
         }
 
         @ParameterizedTest(name = "{0}")

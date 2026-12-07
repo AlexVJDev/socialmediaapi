@@ -1,23 +1,17 @@
 package ru.job4j.socialmediaapi.friendships.internal.infrastructure.web;
 
-import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.error.FriendshipOfferErrorCode;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipOfferAlreadyExistsException;
-import ru.job4j.socialmediaapi.friendships.internal.application.exception.IncompleteFriendCursorException;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.IncompleteFriendshipOfferCursorException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyPendingException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
@@ -25,11 +19,13 @@ import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipO
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipRequestNotFoundException;
 
 /**
- * Ошибки эндпоинтов модуля (заявки и друзья) → HTTP-ответы API-контракта.
- * Действует только для {@link FriendshipOfferController} и {@link FriendshipController}; срабатывает
- * раньше общего {@code shared.exception.GlobalExceptionHandler}, который отвечает на неожиданные ошибки {@code 500}.
+ * Прикладные отказы эндпоинтов заявок в друзья → HTTP-ответы API-контракта.
+ * Действует только для {@link FriendshipOfferController}; срабатывает раньше общего
+ * {@code shared.exception.GlobalExceptionHandler}. Технические ошибки чтения запроса (тело не читается
+ * или невалидно, параметр отсутствует, неверного типа или вне диапазона) здесь не обрабатываются:
+ * на них отвечает {@code GlobalExceptionHandler}.
  */
-@RestControllerAdvice(assignableTypes = {FriendshipOfferController.class, FriendshipController.class})
+@RestControllerAdvice(assignableTypes = FriendshipOfferController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class FriendshipOfferExceptionHandler {
 
@@ -37,29 +33,15 @@ public class FriendshipOfferExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(FriendshipOfferExceptionHandler.class);
 
     /**
-     * Некорректный запрос к /api/v1/friendship-offer[/*] и /api/v1/friendships: один общий код VALIDATION_ERROR
-     * для всех случаев.
-     * <ul>
-     *     <li>тело create, accept, reject: не читается, невалидно или заявка самому себе;</li>
-     *     <li>path- и query-параметры: отсутствуют ({@code direction}, {@code userId}) или неверного типа
-     *     (id не UUID, {@code direction} или {@code status} не из списка, {@code limit} или {@code afterCreatedAt}
-     *     не преобразуются);</li>
-     *     <li>query-параметры страниц заявок и друзей: {@code limit} вне 1..100
-     *     ({@link ConstraintViolationException} от {@code @Validated}-интерфейса),
-     *     задана только одна часть курсора страницы.</li>
-     * </ul>
+     * Прикладные правила входных данных заявок: заявка самому себе ({@code toUserId} = {@code X-User-Id})
+     * или в запросе страницы заявок задана только одна часть курсора. Код тот же, что у технических ошибок
+     * запроса, — VALIDATION_ERROR.
      *
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @ExceptionHandler({
-            MethodArgumentNotValidException.class,
-            HttpMessageNotReadableException.class,
             FriendshipOfferToSelfException.class,
-            MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class,
-            ConstraintViolationException.class,
-            IncompleteFriendshipOfferCursorException.class,
-            IncompleteFriendCursorException.class
+            IncompleteFriendshipOfferCursorException.class
     })
     public ResponseEntity<ApiErrorResponse> handleInvalidRequest() {
         return CommonErrorCode.VALIDATION_ERROR.response();

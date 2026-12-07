@@ -48,8 +48,8 @@ public class SubscriptionController implements SubscriptionApi {
 
     /**
      * {@code 200} with the users the user is subscribed to, newest subscriptions first;
-     * an empty list if there are none. {@code 400} ({@code userId} missing or not a UUID)
-     * is answered by {@code SubscriptionExceptionHandler}.
+     * an empty list if there are none. На {@code 400} ({@code userId} отсутствует или не UUID)
+     * отвечает {@code GlobalExceptionHandler}.
      *
      * @param userId user whose subscriptions are read
      * @return the subscriptions
@@ -63,8 +63,8 @@ public class SubscriptionController implements SubscriptionApi {
 
     /**
      * {@code 200} with the users subscribed to the user, newest subscriptions first;
-     * an empty list if there are none. {@code 400} ({@code userId} missing or not a UUID)
-     * is answered by {@code SubscriptionExceptionHandler}.
+     * an empty list if there are none. На {@code 400} ({@code userId} отсутствует или не UUID)
+     * отвечает {@code GlobalExceptionHandler}.
      *
      * @param userId user whose followers are read
      * @return the followers
@@ -78,7 +78,8 @@ public class SubscriptionController implements SubscriptionApi {
 
     /**
      * {@code 201} с новой подпиской или {@code 200} с уже существующей.
-     * Подписка на себя и некорректное тело ({@code 400}) отвечает {@code SubscriptionExceptionHandler}.
+     * На подписку на себя ({@code 400}) отвечает {@link SubscriptionExceptionHandler}, на некорректное тело
+     * ({@code 400}) — {@code GlobalExceptionHandler}.
      *
      * @param request пользователь, на которого подписывается текущий пользователь
      * @return подписка

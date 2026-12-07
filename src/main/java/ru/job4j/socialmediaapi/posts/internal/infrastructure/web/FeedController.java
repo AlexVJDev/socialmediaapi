@@ -32,9 +32,11 @@ public class FeedController implements FeedApi {
     private final PostWebMapper mapper;
 
     /**
-     * {@code 200} with a page of the feed. The next page is requested with
-     * {@code afterCreatedAt} and {@code afterId} from {@code next}; {@code next == null} —
-     * no more posts. Invalid parameters ({@code 400}) are answered by {@code PostExceptionHandler}.
+     * {@code 200} со страницей ленты. Следующая страница запрашивается с {@code afterCreatedAt}
+     * и {@code afterId} из {@code next}; {@code next == null} — постов больше нет.
+     * Некорректные параметры — {@code 400} VALIDATION_ERROR: задана только одна часть курсора —
+     * {@link PostExceptionHandler}; параметр неверного типа или {@code limit} вне 1..100 —
+     * {@code GlobalExceptionHandler}.
      *
      * @param limit          page size, from 1 to 100 (20 if not set)
      * @param afterCreatedAt {@code next.createdAt} of the previous page

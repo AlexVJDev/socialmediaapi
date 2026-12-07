@@ -13,8 +13,8 @@ import java.util.UUID;
 /**
  * Эндпоинт {@code GET /api/v1/friendships}: публичная страница друзей пользователя.
  * Путь, параметры и их валидация берутся из {@link FriendshipApi}, сгенерированного по OpenAPI-контракту
- * ({@code docs/api/paths/friends-get.yaml}); аннотации здесь не повторяются. На ошибки отвечает
- * {@code FriendshipOfferExceptionHandler}.
+ * ({@code docs/api/paths/friends-get.yaml}); аннотации здесь не повторяются. На прикладные отказы отвечает
+ * {@link FriendshipExceptionHandler}, на технические ошибки запроса — {@code GlobalExceptionHandler}.
  */
 @RestController
 @RequiredArgsConstructor
@@ -29,8 +29,9 @@ public class FriendshipController implements FriendshipApi {
     /**
      * {@code 200} со страницей друзей {@code userId}, сначала новые дружбы.
      * Следующая страница запрашивается с {@code afterCreatedAt} и {@code afterId} из {@code next};
-     * {@code next == null} — друзей больше нет. На некорректные параметры ({@code 400}) отвечает
-     * {@code FriendshipOfferExceptionHandler}.
+     * {@code next == null} — друзей больше нет. Некорректные параметры — {@code 400} VALIDATION_ERROR:
+     * задана только одна часть курсора — {@link FriendshipExceptionHandler}; нет {@code userId},
+     * параметр неверного типа или {@code limit} вне 1..100 — {@code GlobalExceptionHandler}.
      *
      * @param userId         пользователь, чьи друзья читаются
      * @param limit          размер страницы, от 1 до 100 (20, если не задан)

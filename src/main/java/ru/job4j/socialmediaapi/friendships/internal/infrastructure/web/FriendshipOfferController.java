@@ -114,8 +114,8 @@ public class FriendshipOfferController implements FriendshipOfferApi {
     }
 
     /**
-     * {@code 200} с заявкой в любом статусе; на {@code 404} (заявки нет) и {@code 400}
-     * (id не UUID) отвечает {@code FriendshipOfferExceptionHandler}.
+     * {@code 200} с заявкой в любом статусе. На {@code 404} (заявки нет) отвечает
+     * {@link FriendshipOfferExceptionHandler}, на {@code 400} (id не UUID) — {@code GlobalExceptionHandler}.
      *
      * @param offerId id заявки
      * @return заявка
@@ -129,9 +129,10 @@ public class FriendshipOfferController implements FriendshipOfferApi {
      * {@code 200} со страницей заявок текущего пользователя, сначала новые: входящих
      * ({@code direction=INCOMING}) или исходящих ({@code OUTGOING}) в заданном статусе.
      * Следующая страница запрашивается с {@code afterCreatedAt} и {@code afterId} из {@code next};
-     * {@code next == null} — заявок больше нет. На некорректные параметры ({@code 400}) отвечает
-     * {@code FriendshipOfferExceptionHandler}; нет {@code X-User-Id} или не UUID — {@code 401}
-     * ({@code GlobalExceptionHandler}).
+     * {@code next == null} — заявок больше нет. Некорректные параметры — {@code 400} VALIDATION_ERROR:
+     * задана только одна часть курсора — {@link FriendshipOfferExceptionHandler}; нет {@code direction},
+     * параметр неверного типа или {@code limit} вне 1..100 — {@code GlobalExceptionHandler}.
+     * Нет {@code X-User-Id} или не UUID — {@code 401} ({@code GlobalExceptionHandler}).
      *
      * @param direction      {@code INCOMING} — текущий пользователь получатель, {@code OUTGOING} — отправитель
      * @param status         статус заявок ({@code PENDING}, если не задан)
