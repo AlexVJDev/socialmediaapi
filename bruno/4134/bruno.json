@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "4134 Границы обработки исключений: 409 REJECTED и 400 VALIDATION_ERROR",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

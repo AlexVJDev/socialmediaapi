@@ -1,0 +1,38 @@
+meta {
+  name: Алиса предлагает дружбу Борису
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/friendship-offer/create
+  body: json
+  auth: none
+}
+
+headers {
+  X-User-Id: {{aliceId}}
+}
+
+body:json {
+  {"toUserId": "{{borisId}}"}
+}
+
+script:pre-request {
+  // Новые пользователи на каждый прогон: коллекцию можно запускать повторно.
+  const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+  bru.setVar("aliceId", uuid());
+  bru.setVar("borisId", uuid());
+  bru.setVar("randomId", uuid());
+}
+
+script:post-response {
+  bru.setVar("offerId", res.body.id);
+}
+
+tests {
+  test("статус 201, заявка PENDING", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.status).to.equal("PENDING");
+  });
+}

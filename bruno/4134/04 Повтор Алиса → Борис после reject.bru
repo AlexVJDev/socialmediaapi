@@ -1,0 +1,33 @@
+meta {
+  name: Повтор Алиса → Борис после reject
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/friendship-offer/create
+  body: json
+  auth: none
+}
+
+headers {
+  X-User-Id: {{aliceId}}
+}
+
+body:json {
+  {"toUserId": "{{borisId}}"}
+}
+
+tests {
+  test("статус 409", function() {
+    expect(res.status).to.equal(409);
+  });
+
+  test("Content-Type application/problem+json", function() {
+    expect(res.headers["content-type"]).to.match(/^application\/problem\+json/);
+  });
+
+  test("code = FRIENDSHIP_OFFER_ALREADY_REJECTED", function() {
+    expect(res.body.code).to.equal("FRIENDSHIP_OFFER_ALREADY_REJECTED");
+  });
+}

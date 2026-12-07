@@ -1,0 +1,26 @@
+meta {
+  name: Борис отклоняет заявку
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/friendship-offer/reject
+  body: json
+  auth: none
+}
+
+headers {
+  X-User-Id: {{borisId}}
+}
+
+body:json {
+  {"offerId": "{{offerId}}"}
+}
+
+tests {
+  test("статус 200, заявка REJECTED", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("REJECTED");
+  });
+}

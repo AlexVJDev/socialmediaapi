@@ -1,0 +1,25 @@
+meta {
+  name: Друзья только afterId
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/friendships?userId={{aliceId}}&afterId={{randomId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("статус 400", function() {
+    expect(res.status).to.equal(400);
+  });
+
+  test("Content-Type application/problem+json", function() {
+    expect(res.headers["content-type"]).to.match(/^application\/problem\+json/);
+  });
+
+  test("code = VALIDATION_ERROR", function() {
+    expect(res.body.code).to.equal("VALIDATION_ERROR");
+  });
+}

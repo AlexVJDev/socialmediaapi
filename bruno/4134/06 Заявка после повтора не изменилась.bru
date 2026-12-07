@@ -1,0 +1,21 @@
+meta {
+  name: Заявка после повтора не изменилась
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/friendship-offer/{{offerId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("статус 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("тело совпадает с ответом до повтора", function() {
+    expect(res.body).to.deep.equal(JSON.parse(bru.getVar("offerBefore")));
+  });
+}

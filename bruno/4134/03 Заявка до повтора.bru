@@ -1,0 +1,22 @@
+meta {
+  name: Заявка до повтора
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/friendship-offer/{{offerId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("offerBefore", JSON.stringify(res.body));
+}
+
+tests {
+  test("статус 200, REJECTED", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("REJECTED");
+  });
+}
