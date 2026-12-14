@@ -195,7 +195,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
          */
         static Stream<Arguments> invalidBodies() {
             return Stream.of(
-                    Arguments.of("тело не читается", "{"),
                     Arguments.of("нет toUserId", "{}"),
                     Arguments.of("toUserId null", "{\"toUserId\":null}"),
                     Arguments.of("toUserId не UUID", "{\"toUserId\":\"x\"}"),
@@ -501,12 +500,11 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
      */
     static Stream<Arguments> invalidDecisionBodies() {
         return Stream.of(
-                Arguments.of("тело не читается", "{"),
                 Arguments.of("нет offerId", "{}"),
                 Arguments.of("offerId null", "{\"offerId\":null}"),
                 Arguments.of("offerId не UUID", "{\"offerId\":\"42\"}")
         );
-    }
+    } // */
 
     private CreateFriendshipOfferWebResponse createOffer(UUID fromUserId, UUID toUserId) {
         var response = restTemplate.postForEntity(BASE + "/create",

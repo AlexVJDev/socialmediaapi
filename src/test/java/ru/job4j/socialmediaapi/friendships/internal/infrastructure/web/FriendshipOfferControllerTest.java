@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,8 +26,11 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,10 +80,19 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         assertThat(subscriptionsOf(fromUserId)).isZero();
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"create", "accept", "reject"})
+    @DisplayName("Повреждённый JSON: 400 MALFORMED_JSON")
+    void whenBodyNotJsonThenMalformedJson(String action) throws Exception {
+        expectError(decide(action, UUID.randomUUID(), "{not json"), 400, "MALFORMED_JSON");
+    }
+
     @Test
-    @DisplayName("Некорректный JSON: 400 VALIDATION_ERROR")
-    void whenBodyNotJsonThenBadRequest() throws Exception {
-        expectError(create(UUID.randomUUID(), "{not json"), 400, "VALIDATION_ERROR");
+    @DisplayName("Неподдерживаемый метод (PUT /create): штатный 405 Spring, Allow содержит POST")
+    void whenUnsupportedMethodThenMethodNotAllowed() throws Exception {
+        mockMvc.perform(put(CREATE))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("POST")));
     }
 
     @Test
@@ -319,8 +332,7 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
                 new String[] {"offerId не UUID", "{\"offerId\":\"42\"}"},
                 new String[] {"offerId пустая строка", "{\"offerId\":\"\"}"},
                 new String[] {"offerId UUID без дефисов", "{\"offerId\":\"9c4e1b773f2a4d6c8b0e1a5f7d2c3e44\"}"},
-                new String[] {"offerId число, не строка", "{\"offerId\":123}"},
-                new String[] {"тело не JSON", "{not json"}
+                new String[] {"offerId число, не строка", "{\"offerId\":123}"}
         );
         return Stream.of("accept", "reject")
                 .flatMap(action -> bodies.stream().map(body -> Arguments.of(action, body[0], body[1])));

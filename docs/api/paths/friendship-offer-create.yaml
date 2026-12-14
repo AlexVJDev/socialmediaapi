@@ -69,17 +69,25 @@ post:
             code: FRIENDSHIP_OFFER_ALREADY_PENDING
     '400':
       description: >-
-        Некорректный запрос: тело не читается, отсутствует `toUserId` или он не является UUID,
-        либо `toUserId` совпадает с X-User-Id (предложение дружбы самому себе).
+        Некорректный запрос: отсутствует `toUserId` или он не является UUID ('VALIDATION_ERROR'),
+        либо `toUserId` совпадает с X-User-Id (предложение дружбы самому себе, 'VALIDATION_ERROR');
+        тело не JSON или отсутствует ('MALFORMED_JSON').
         Невалидное тело без X-User-Id — тоже `400`: тело проверяется раньше заголовка
       content:
         application/problem+json:
           schema:
             $ref: '../schemas/api-error-response.yaml'
-          example:
-            status: 400
-            detail: Некорректное тело или параметры запроса
-            code: VALIDATION_ERROR
+          examples:
+            validationError:
+              value:
+                status: 400
+                detail: Некорректное тело или параметры запроса
+                code: VALIDATION_ERROR
+            malformedJson:
+              value:
+                status: 400
+                detail: Не удалось прочитать JSON запроса.
+                code: MALFORMED_JSON
     '401':
       $ref: '../responses/unauthorized.yaml'
     '409':

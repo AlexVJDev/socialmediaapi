@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
@@ -17,13 +18,14 @@ import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipO
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferToSelfException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipRequestNotFoundException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * Прикладные отказы эндпоинтов заявок в друзья → HTTP-ответы API-контракта.
  * Действует только для {@link FriendshipOfferController}; срабатывает раньше общего
- * {@code shared.exception.GlobalExceptionHandler}. Технические ошибки чтения запроса (тело не читается
- * или невалидно, параметр отсутствует, неверного типа или вне диапазона) здесь не обрабатываются:
- * на них отвечает {@code GlobalExceptionHandler}.
+ * {@code shared.exception.GlobalExceptionHandler}. Технические ошибки чтения запроса (тело невалидно,
+ * параметр отсутствует, неверного типа или вне диапазона) здесь не обрабатываются: на них отвечает
+ * {@code GlobalExceptionHandler}. Исключение — нечитаемое тело, см. {@link #handleUnreadableBody}.
  */
 @RestControllerAdvice(assignableTypes = FriendshipOfferController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -45,6 +47,26 @@ public class FriendshipOfferExceptionHandler {
     })
     public ResponseEntity<ApiErrorResponse> handleInvalidRequest() {
         return CommonErrorCode.VALIDATION_ERROR.response();
+    }
+
+    /**
+     * Тело create, accept, reject не преобразовалось в DTO: Spring MVC уже выбрал метод контроллера.
+     * Срабатывает раньше {@code GlobalExceptionHandler.handleHttpMessageNotReadable}.
+     * <ul>
+     *     <li>JSON синтаксически верен, но поле не того типа ({@code toUserId} или {@code offerId} не UUID):
+     *     причина — {@link DatabindException}, ответ VALIDATION_ERROR;</li>
+     *     <li>синтаксис JSON нарушен или тела нет: ответ MALFORMED_JSON.</li>
+     * </ul>
+     *
+     * @param exception ошибка чтения тела запроса
+     * @return {@code 400} с телом ошибки MALFORMED_JSON или VALIDATION_ERROR
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
+        if (exception.getCause() instanceof DatabindException) {
+            return CommonErrorCode.VALIDATION_ERROR.response();
+        }
+        return CommonErrorCode.MALFORMED_JSON.response();
     }
 
     /**
