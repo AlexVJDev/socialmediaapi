@@ -2,18 +2,21 @@ package ru.job4j.socialmediaapi.shared.web;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Error codes common to all modules.
- */
+/** Error codes common to all modules */
 public enum CommonErrorCode implements ErrorCode {
 
     /**
-     * Invalid request: unreadable or invalid body, missing or invalid parameters,
-     * a business rule on the input (an offer to oneself, a partial page cursor).
+     * Некорректный запрос: тело не проходит валидацию или поле не того типа, параметры отсутствуют и т.п.
+     * Нечитаемое тело — тоже сюда, кроме friendships: там {@link #MALFORMED_JSON}.
      */
     VALIDATION_ERROR(
             HttpStatus.BAD_REQUEST,
             "Некорректное тело или параметры запроса"
+    ),
+    /** Тело запроса не удалось прочитать как JSON: нарушен синтаксис или тела нет */
+    MALFORMED_JSON(
+            HttpStatus.BAD_REQUEST,
+            "Не удалось прочитать JSON запроса."
     ),
     /** Пользователь, выполняющий запрос, не определён (нет или некорректен {@code X-User-Id}). */
     UNAUTHORIZED(

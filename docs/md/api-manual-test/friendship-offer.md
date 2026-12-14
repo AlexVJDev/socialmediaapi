@@ -21,6 +21,7 @@
 | `code` | Статус | `detail` |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | `400` | Некорректное тело или параметры запроса |
+| `MALFORMED_JSON` | `400` | Не удалось прочитать JSON запроса. |
 | `FRIENDSHIP_OFFER_ALREADY_PENDING` | `200` | Предложение дружбы уже отправлено (только `create`) |
 | `FRIENDSHIP_OFFER_NOT_FOUND` | `404` | Предложение дружбы не найдено |
 | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | `409` | Предложение дружбы уже принято |
@@ -99,7 +100,8 @@ echo "alice=$ALICE bob=$BOB carol=$CAROL dave=$DAVE"
 | Статус | `code` | Ситуация |
 | --- | --- | --- |
 | `200 OK` | `FRIENDSHIP_OFFER_ALREADY_PENDING` | Заявка пары (в любом направлении) уже ждёт решения; ничего не меняется |
-| `400` | `VALIDATION_ERROR` | Тело не читается, нет поля или оно `null`, id не UUID, заявка самому себе |
+| `400` | `VALIDATION_ERROR` | Нет поля или оно `null`, id не UUID, заявка самому себе |
+| `400` | `MALFORMED_JSON` | Тело не JSON или отсутствует |
 | `401` | `UNAUTHORIZED` | Нет `X-User-Id` или не UUID (при корректном теле) |
 | `409` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Заявка пары уже принята |
 | `409` | `FRIENDSHIP_OFFER_ALREADY_REJECTED` | Заявка пары уже отклонена |
@@ -138,8 +140,8 @@ curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
   -H "X-User-Id: $BOB" -d "{\"toUserId\":\"$ALICE\"}" -w '\n'
 ```
 
-**1.5. Некорректные запросы** → все `400 VALIDATION_ERROR`. По порядку: заявка самому себе
-(`toUserId` = `X-User-Id`), пустой объект, `toUserId` равен `null`, id не UUID, тело не JSON.
+**1.5. Некорректные запросы** → `400 VALIDATION_ERROR`, кроме последнего. По порядку: заявка самому себе
+(`toUserId` = `X-User-Id`), пустой объект, `toUserId` равен `null`, id не UUID; тело не JSON → `400 MALFORMED_JSON`.
 
 ```shell
 curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
@@ -193,7 +195,8 @@ curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
 
 | Статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Тело не читается, нет поля или оно `null`, id не UUID |
+| `400` | `VALIDATION_ERROR` | Нет поля или оно `null`, id не UUID |
+| `400` | `MALFORMED_JSON` | Тело не JSON или отсутствует |
 | `401` | `UNAUTHORIZED` | Нет `X-User-Id` или не UUID (при корректном теле) |
 | `404` | `FRIENDSHIP_OFFER_NOT_FOUND` | Заявки нет или `X-User-Id` не её получатель (чужая заявка не раскрывается) |
 | `409` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Заявка уже принята, в том числе повтор |
@@ -238,8 +241,8 @@ curl -i -X POST "$API/accept" -H 'Content-Type: application/json' \
   -d "{\"offerId\":\"$OFFER\"}" -w '\n'
 ```
 
-**2.6. Некорректные тела** → все `400 VALIDATION_ERROR`, заявка не меняется. По порядку:
-пустой объект, `offerId` равен `null`, `offerId` не UUID, тело не JSON.
+**2.6. Некорректные тела** → `400 VALIDATION_ERROR`, кроме последнего; заявка не меняется. По порядку:
+пустой объект, `offerId` равен `null`, `offerId` не UUID; тело не JSON → `400 MALFORMED_JSON`.
 
 ```shell
 curl -i -X POST "$API/accept" -H 'Content-Type: application/json' -H "X-User-Id: $BOB" -d '{}' -w '\n'
@@ -275,7 +278,8 @@ curl -i -X POST "$API/accept" -H 'Content-Type: application/json' -H "X-User-Id:
 
 | Статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Тело не читается, нет поля или оно `null`, id не UUID |
+| `400` | `VALIDATION_ERROR` | Нет поля или оно `null`, id не UUID |
+| `400` | `MALFORMED_JSON` | Тело не JSON или отсутствует |
 | `401` | `UNAUTHORIZED` | Нет `X-User-Id` или не UUID (при корректном теле) |
 | `404` | `FRIENDSHIP_OFFER_NOT_FOUND` | Заявки нет или `X-User-Id` не её получатель |
 | `409` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Заявка уже принята |
@@ -318,8 +322,8 @@ curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
   -H "X-User-Id: $CAROL" -d "{\"toUserId\":\"$DAVE\"}" -w '\n'
 ```
 
-**3.6. Некорректные тела** → все `400 VALIDATION_ERROR`, заявка не меняется. По порядку:
-пустой объект, `offerId` равен `null`, `offerId` не UUID, тело не JSON.
+**3.6. Некорректные тела** → `400 VALIDATION_ERROR`, кроме последнего; заявка не меняется. По порядку:
+пустой объект, `offerId` равен `null`, `offerId` не UUID; тело не JSON → `400 MALFORMED_JSON`.
 
 ```shell
 curl -i -X POST "$API/reject" -H 'Content-Type: application/json' -H "X-User-Id: $DAVE" -d '{}' -w '\n'

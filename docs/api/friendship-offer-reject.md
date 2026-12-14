@@ -95,7 +95,8 @@ Content-Type: application/json
 
 | HTTP-статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400 Bad Request` | `VALIDATION_ERROR` | Некорректное тело запроса, отсутствует `offerId` или он не является UUID. |
+| `400 Bad Request` | `VALIDATION_ERROR` | Отсутствует `offerId` или он не является UUID. |
+| `400 Bad Request` | `MALFORMED_JSON` | Тело запроса не JSON или отсутствует. |
 | `401 Unauthorized` | `UNAUTHORIZED` | Заголовок `X-User-Id` отсутствует или не UUID. |
 | `404 Not Found` | `FRIENDSHIP_OFFER_NOT_FOUND` | Предложения нет или `X-User-Id` не является его получателем. |
 | `409 Conflict` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Предложение уже принято. |

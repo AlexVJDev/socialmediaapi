@@ -64,16 +64,24 @@ post:
                 example: '2026-10-01T11:05:00Z'
     '400':
       description: >-
-        Некорректный запрос: тело не читается, отсутствует `offerId` или он не является UUID.
+        Некорректный запрос: отсутствует `offerId` или он не является UUID ('VALIDATION_ERROR');
+        тело не JSON или отсутствует ('MALFORMED_JSON').
         Невалидное тело без X-User-Id — тоже `400`: тело проверяется раньше заголовка
       content:
         application/problem+json:
           schema:
             $ref: '../schemas/api-error-response.yaml'
-          example:
-            status: 400
-            detail: Некорректное тело или параметры запроса
-            code: VALIDATION_ERROR
+          examples:
+            validationError:
+              value:
+                status: 400
+                detail: Некорректное тело или параметры запроса
+                code: VALIDATION_ERROR
+            malformedJson:
+              value:
+                status: 400
+                detail: Не удалось прочитать JSON запроса.
+                code: MALFORMED_JSON
     '401':
       $ref: '../responses/unauthorized.yaml'
     '404':

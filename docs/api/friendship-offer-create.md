@@ -109,7 +109,8 @@ Content-Type: application/problem+json
 
 | HTTP-статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400 Bad Request` | `VALIDATION_ERROR` | Некорректное тело запроса, отсутствуют обязательные поля, идентификатор не является UUID или `toUserId` совпадает с `X-User-Id`. |
+| `400 Bad Request` | `VALIDATION_ERROR` | Отсутствуют обязательные поля, идентификатор не является UUID или `toUserId` совпадает с `X-User-Id`. |
+| `400 Bad Request` | `MALFORMED_JSON` | Тело запроса не JSON или отсутствует. |
 | `401 Unauthorized` | `UNAUTHORIZED` | Заголовок `X-User-Id` отсутствует или не UUID. |
 | `409 Conflict` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Заявка для этой пары (в любом направлении) уже принята. |
 | `409 Conflict` | `FRIENDSHIP_OFFER_ALREADY_REJECTED` | Заявка для этой пары (в любом направлении) уже отклонена. |

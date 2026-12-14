@@ -23,6 +23,7 @@ import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipO
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferToSelfException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipRequestNotFoundException;
+import tools.jackson.databind.DatabindException;
 
 /**
  * Ошибки эндпоинтов модуля (заявки и друзья) → HTTP-ответы API-контракта.
@@ -37,10 +38,11 @@ public class FriendshipOfferExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(FriendshipOfferExceptionHandler.class);
 
     /**
-     * Некорректный запрос к /api/v1/friendship-offer[/*] и /api/v1/friendships: один общий код VALIDATION_ERROR
-     * для всех случаев.
+     * Некорректный запрос к /api/v1/friendship-offer[/*] и /api/v1/friendships: код VALIDATION_ERROR;
+     * нечитаемое тело — в {@link #handleUnreadableBody}.
      * <ul>
-     *     <li>тело create, accept, reject: не читается, невалидно или заявка самому себе;</li>
+     *     <li>тело create, accept, reject: невалидно или заявка самому себе
+     *     (поле не того типа — в {@link #handleUnreadableBody});</li>
      *     <li>path- и query-параметры: отсутствуют ({@code direction}, {@code userId}) или неверного типа
      *     (id не UUID, {@code direction} или {@code status} не из списка, {@code limit} или {@code afterCreatedAt}
      *     не преобразуются);</li>
@@ -53,7 +55,6 @@ public class FriendshipOfferExceptionHandler {
      */
     @ExceptionHandler({
             MethodArgumentNotValidException.class,
-            HttpMessageNotReadableException.class,
             FriendshipOfferToSelfException.class,
             MissingServletRequestParameterException.class,
             MethodArgumentTypeMismatchException.class,
@@ -63,6 +64,25 @@ public class FriendshipOfferExceptionHandler {
     })
     public ResponseEntity<ApiErrorResponse> handleInvalidRequest() {
         return CommonErrorCode.VALIDATION_ERROR.response();
+    }
+
+    /**
+     * Тело create, accept, reject не преобразовалось в DTO: Spring MVC уже выбрал метод контроллера.
+     * <ul>
+     *     <li>JSON синтаксически верен, но поле не того типа ({@code toUserId} или {@code offerId} не UUID):
+     *     причина — {@link DatabindException}, ответ VALIDATION_ERROR;</li>
+     *     <li>синтаксис JSON нарушен или тела нет: ответ MALFORMED_JSON.</li>
+     * </ul>
+     *
+     * @param exception ошибка чтения тела запроса
+     * @return {@code 400} с телом ошибки MALFORMED_JSON или VALIDATION_ERROR
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
+        if (exception.getCause() instanceof DatabindException) {
+            return CommonErrorCode.VALIDATION_ERROR.response();
+        }
+        return CommonErrorCode.MALFORMED_JSON.response();
     }
 
     /**
