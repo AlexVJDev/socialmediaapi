@@ -15,13 +15,16 @@
 Команды выполняются сверху вниз в одном терминале: переменные (`OFFER`, `OFFER2`, `NEXT_AT`, …) создаются
 в предыдущих разделах. Они рассчитаны на `zsh`/`bash` (macOS, Linux, Git Bash), нужны `curl`, `jq` и `uuidgen`.
 
-Тело любой ошибки — `{"status": ..., "detail": "...", "code": "..."}`, `Content-Type: application/problem+json`
-(схема `docs/api/schemas/api-error-response.yaml`). Коды и тексты одинаковы во всех разделах:
+Тело любой ошибки — Problem Details `{"title", "status", "detail", "instance", "code"}`,
+`Content-Type: application/problem+json` (схема `docs/api/schemas/api-error-response.yaml`, коды — `api-error-code.yaml`).
+`instance` — путь запроса. Если тело нарушает ограничения полей, к `VALIDATION_ERROR` добавляется
+`violations: [{"field", "message"}]`. Коды и тексты одинаковы во всех разделах:
 
 | `code` | Статус | `detail` |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | `400` | Некорректное тело или параметры запроса |
 | `MALFORMED_JSON` | `400` | Не удалось прочитать JSON запроса. |
+| `FRIENDSHIP_OFFER_TO_SELF` | `409` | Нельзя предложить дружбу самому себе. (только `create`) |
 | `FRIENDSHIP_OFFER_ALREADY_PENDING` | `200` | Предложение дружбы уже отправлено (только `create`) |
 | `FRIENDSHIP_OFFER_NOT_FOUND` | `404` | Предложение дружбы не найдено |
 | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | `409` | Предложение дружбы уже принято |
@@ -31,7 +34,8 @@
 Пример:
 
 ```json
-{"status":400,"detail":"Некорректное тело или параметры запроса","code":"VALIDATION_ERROR"}
+{"detail":"Некорректное тело или параметры запроса","instance":"/api/v1/friendship-offer/create","status":400,
+ "title":"Bad Request","code":"VALIDATION_ERROR","violations":[{"field":"toUserId","message":"Поле обязательно"}]}
 ```
 
 | Эндпоинт | Назначение |
@@ -100,9 +104,10 @@ echo "alice=$ALICE bob=$BOB carol=$CAROL dave=$DAVE"
 | Статус | `code` | Ситуация |
 | --- | --- | --- |
 | `200 OK` | `FRIENDSHIP_OFFER_ALREADY_PENDING` | Заявка пары (в любом направлении) уже ждёт решения; ничего не меняется |
-| `400` | `VALIDATION_ERROR` | Нет поля или оно `null`, id не UUID, заявка самому себе |
+| `400` | `VALIDATION_ERROR` | Нет поля или оно `null` (с `violations`), id не UUID (без `violations`) |
 | `400` | `MALFORMED_JSON` | Тело не JSON или отсутствует |
 | `401` | `UNAUTHORIZED` | Нет `X-User-Id` или не UUID (при корректном теле) |
+| `409` | `FRIENDSHIP_OFFER_TO_SELF` | Заявка самому себе (`toUserId` = `X-User-Id`) |
 | `409` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Заявка пары уже принята |
 | `409` | `FRIENDSHIP_OFFER_ALREADY_REJECTED` | Заявка пары уже отклонена |
 
@@ -140,8 +145,9 @@ curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
   -H "X-User-Id: $BOB" -d "{\"toUserId\":\"$ALICE\"}" -w '\n'
 ```
 
-**1.5. Некорректные запросы** → `400 VALIDATION_ERROR`, кроме последнего. По порядку: заявка самому себе
-(`toUserId` = `X-User-Id`), пустой объект, `toUserId` равен `null`, id не UUID; тело не JSON → `400 MALFORMED_JSON`.
+**1.5. Некорректные запросы.** По порядку: заявка самому себе (`toUserId` = `X-User-Id`) → `409 FRIENDSHIP_OFFER_TO_SELF`;
+пустой объект и `toUserId` равен `null` → `400 VALIDATION_ERROR` с `violations` (`toUserId`, «Поле обязательно»);
+id не UUID → `400 VALIDATION_ERROR` без `violations`; тело не JSON → `400 MALFORMED_JSON`.
 
 ```shell
 curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
@@ -195,7 +201,7 @@ curl -i -X POST "$API/create" -H 'Content-Type: application/json' \
 
 | Статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Нет поля или оно `null`, id не UUID |
+| `400` | `VALIDATION_ERROR` | Нет поля или оно `null` (с `violations`), id не UUID (без `violations`) |
 | `400` | `MALFORMED_JSON` | Тело не JSON или отсутствует |
 | `401` | `UNAUTHORIZED` | Нет `X-User-Id` или не UUID (при корректном теле) |
 | `404` | `FRIENDSHIP_OFFER_NOT_FOUND` | Заявки нет или `X-User-Id` не её получатель (чужая заявка не раскрывается) |
@@ -278,7 +284,7 @@ curl -i -X POST "$API/accept" -H 'Content-Type: application/json' -H "X-User-Id:
 
 | Статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | Нет поля или оно `null`, id не UUID |
+| `400` | `VALIDATION_ERROR` | Нет поля или оно `null` (с `violations`), id не UUID (без `violations`) |
 | `400` | `MALFORMED_JSON` | Тело не JSON или отсутствует |
 | `401` | `UNAUTHORIZED` | Нет `X-User-Id` или не UUID (при корректном теле) |
 | `404` | `FRIENDSHIP_OFFER_NOT_FOUND` | Заявки нет или `X-User-Id` не её получатель |

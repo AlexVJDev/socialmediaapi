@@ -1,7 +1,15 @@
 type: object
-description: Тело ответа с ошибкой (application/problem+json)
+description: >-
+  Тело ответа с ошибкой (application/problem+json, RFC 9457). Сервер отвечает Spring `ProblemDetail`:
+  `code` и `violations` — дополнительные свойства верхнего уровня. Поле `type` RFC 9457 не передаётся
+  (означает `about:blank`). `code` есть во всех ответах с ошибкой, описанных в контракте; штатные ответы
+  Spring, которых в контракте нет (`405`, `415`, неизвестный URL), приходят без `code`
 required: [status, detail, code]
 properties:
+  title:
+    type: string
+    description: Краткое название HTTP-статуса; заполняет Spring
+    example: Bad Request
   status:
     type: integer
     format: int32
@@ -11,7 +19,16 @@ properties:
     type: string
     description: Понятное человеку описание ошибки
     example: Некорректное тело или параметры запроса
-  code:
+  instance:
     type: string
-    description: Машинный код ошибки; возможные значения — в примерах ответов операции
-    example: VALIDATION_ERROR
+    format: uri-reference
+    description: Путь запроса; заполняет Spring
+    example: /api/v1/friendship-offer/create
+  code:
+    $ref: './api-error-code.yaml'
+  violations:
+    type: array
+    description: >-
+      Нарушения ограничений полей тела запроса; только при `VALIDATION_ERROR` из-за Bean Validation
+    items:
+      $ref: './api-error-violation.yaml'

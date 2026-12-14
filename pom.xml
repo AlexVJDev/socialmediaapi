@@ -37,11 +37,12 @@
 		<!-- OpenAPI generation, common to all modules: an execution's importMappings replaces the plugin's one,
 		     so every module's openapi.<module>.imports starts with ${openapi.common.imports}. -->
 		<openapi.common.imports>Instant=java.time.Instant</openapi.common.imports>
-		<!-- OpenAPI generation of the shared models: the error body ApiErrorResponse (docs/api/schemas/api-error-response.yaml)
-		     is generated once into shared.web; the modules import it by importMappings. -->
+		<!-- OpenAPI generation of the shared models: the error body ApiErrorResponse (docs/api/schemas/api-error-response.yaml),
+		     the enum of error codes ApiErrorCode and the violation ApiErrorViolation
+		     are generated once into shared.web; the modules import them by importMappings. -->
 		<openapi.shared.spec>${project.basedir}/docs/api/modules/shared.yaml</openapi.shared.spec>
 		<openapi.shared.package>ru.job4j.socialmediaapi.shared.web</openapi.shared.package>
-		<openapi.shared.model-names>api-error-response=ApiErrorResponse</openapi.shared.model-names>
+		<openapi.shared.model-names>api-error-response=ApiErrorResponse,api-error-code=ApiErrorCode,api-error-violation=ApiErrorViolation</openapi.shared.model-names>
 		<!-- OpenAPI generation of module friendships (see openapi-generator-maven-plugin) -->
 		<openapi.friendships.spec>${project.basedir}/docs/api/modules/friendships.yaml</openapi.friendships.spec>
 		<openapi.friendships.package>ru.job4j.socialmediaapi.friendships.internal.infrastructure.web</openapi.friendships.package>

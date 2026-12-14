@@ -69,7 +69,7 @@ Content-Type: application/json
 
 ## Правила обработки
 
-- Нельзя отправить предложение дружбы самому себе (`toUserId` = `X-User-Id`).
+- Нельзя отправить предложение дружбы самому себе (`toUserId` = `X-User-Id`): `409 FRIENDSHIP_OFFER_TO_SELF`.
 - Для пары пользователей существует не больше одного предложения **в любом направлении**: встречное предложение (Борис → Алиса при существующем Алиса → Борис) обрабатывается так же, как повторное.
 - Если предложение для пары уже есть в состоянии `PENDING`, новое не создаётся: API возвращает `200 OK` с телом `FRIENDSHIP_OFFER_ALREADY_PENDING`.
 - Если предложение для пары уже принято, создание завершается конфликтом `409 FRIENDSHIP_OFFER_ALREADY_ACCEPTED`.
@@ -105,13 +105,32 @@ Content-Type: application/problem+json
 
 ## Возможные ошибки
 
-Тело ответа с ошибкой: `{"status": ..., "detail": "...", "code": "..."}`, `Content-Type: application/problem+json`.
+Тело ответа с ошибкой — Problem Details (`Content-Type: application/problem+json`): `{"title", "status", "detail", "instance", "code"}`. `code` — значение из схемы `ApiErrorCode`, `instance` — путь запроса. При нарушении ограничений полей тела (`VALIDATION_ERROR`) добавляется `violations`: `[{"field", "message"}]` — имя поля и безопасное сообщение, без отклонённого значения.
+
+Пример `400` без `toUserId`:
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Некорректное тело или параметры запроса",
+  "instance": "/api/v1/friendship-offer/create",
+  "code": "VALIDATION_ERROR",
+  "violations": [
+    {
+      "field": "toUserId",
+      "message": "Поле обязательно"
+    }
+  ]
+}
+```
 
 | HTTP-статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400 Bad Request` | `VALIDATION_ERROR` | Отсутствуют обязательные поля, идентификатор не является UUID или `toUserId` совпадает с `X-User-Id`. |
+| `400 Bad Request` | `VALIDATION_ERROR` | Нет `toUserId` (с `violations`) или он не является UUID (без `violations`). |
 | `400 Bad Request` | `MALFORMED_JSON` | Тело запроса не JSON или отсутствует. |
 | `401 Unauthorized` | `UNAUTHORIZED` | Заголовок `X-User-Id` отсутствует или не UUID. |
+| `409 Conflict` | `FRIENDSHIP_OFFER_TO_SELF` | `toUserId` совпадает с `X-User-Id`: заявка самому себе. |
 | `409 Conflict` | `FRIENDSHIP_OFFER_ALREADY_ACCEPTED` | Заявка для этой пары (в любом направлении) уже принята. |
 | `409 Conflict` | `FRIENDSHIP_OFFER_ALREADY_REJECTED` | Заявка для этой пары (в любом направлении) уже отклонена. |
 | `409 Conflict` | `FRIENDSHIP_OFFER_ALREADY_EXISTS` | Заявка для этой пары есть, но её статус не удалось прочитать. |
@@ -128,8 +147,10 @@ Content-Type: application/problem+json
 
 ```json
 {
+  "title": "Conflict",
   "status": 409,
   "detail": "Предложение дружбы уже отклонено",
+  "instance": "/api/v1/friendship-offer/create",
   "code": "FRIENDSHIP_OFFER_ALREADY_REJECTED"
 }
 ```

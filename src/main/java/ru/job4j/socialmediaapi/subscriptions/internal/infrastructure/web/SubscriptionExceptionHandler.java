@@ -2,12 +2,13 @@ package ru.job4j.socialmediaapi.subscriptions.internal.infrastructure.web;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.job4j.socialmediaapi.subscriptions.internal.domain.exception.SubscriptionToSelfException;
-import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
-import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiProblems;
+
+import java.util.List;
 
 /**
  * Прикладные отказы эндпоинтов подписок → HTTP-ответы API-контракта.
@@ -26,7 +27,7 @@ public class SubscriptionExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @ExceptionHandler(SubscriptionToSelfException.class)
-    public ResponseEntity<ApiErrorResponse> handleSubscriptionToSelf() {
-        return CommonErrorCode.VALIDATION_ERROR.response();
+    public ProblemDetail handleSubscriptionToSelf() {
+        return ApiProblems.validationProblem(List.of());
     }
 }

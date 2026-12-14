@@ -1,0 +1,13 @@
+type: object
+description: >-
+  Нарушение ограничения поля тела запроса (Bean Validation). Отклонённое значение не возвращается
+required: [field, message]
+properties:
+  field:
+    type: string
+    description: Имя поля тела запроса
+    example: toUserId
+  message:
+    type: string
+    description: Безопасное сообщение по типу ограничения
+    example: Поле обязательно

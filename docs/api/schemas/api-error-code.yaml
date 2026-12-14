@@ -1,0 +1,30 @@
+type: string
+description: >-
+  Машинный код ошибки. Клиент различает по нему ошибки с одинаковым HTTP-статусом.
+
+  | HTTP | code | Когда возвращается |
+  |---|---|---|
+  | 400 | VALIDATION_ERROR | Запрос прочитан, но нарушает ограничения DTO, или параметр неверного типа / вне диапазона |
+  | 400 | MALFORMED_JSON | Spring MVC не смог прочитать тело запроса: нарушен синтаксис JSON или тела нет. Только эндпоинты заявок в друзья; остальные отвечают VALIDATION_ERROR |
+  | 401 | UNAUTHORIZED | Пользователь не определён: заголовка X-User-Id нет или он не UUID |
+  | 500 | INTERNAL_ERROR | Непредвиденная ошибка сервера |
+  | 409 | FRIENDSHIP_OFFER_TO_SELF | Пользователь предлагает дружбу самому себе |
+  | 200 | FRIENDSHIP_OFFER_ALREADY_PENDING | Заявка пары уже ждёт решения, ничего не изменилось |
+  | 404 | FRIENDSHIP_OFFER_NOT_FOUND | Заявки нет или действующий пользователь не её получатель |
+  | 409 | FRIENDSHIP_OFFER_ALREADY_ACCEPTED | Заявка пары уже принята |
+  | 409 | FRIENDSHIP_OFFER_ALREADY_REJECTED | Заявка пары уже отклонена |
+  | 409 | FRIENDSHIP_OFFER_ALREADY_EXISTS | Заявка пары есть, но её статус не удалось прочитать |
+  | 404 | POST_NOT_FOUND | Поста нет или он удалён |
+enum:
+  - VALIDATION_ERROR
+  - MALFORMED_JSON
+  - UNAUTHORIZED
+  - INTERNAL_ERROR
+  - FRIENDSHIP_OFFER_TO_SELF
+  - FRIENDSHIP_OFFER_ALREADY_PENDING
+  - FRIENDSHIP_OFFER_NOT_FOUND
+  - FRIENDSHIP_OFFER_ALREADY_ACCEPTED
+  - FRIENDSHIP_OFFER_ALREADY_REJECTED
+  - FRIENDSHIP_OFFER_ALREADY_EXISTS
+  - POST_NOT_FOUND
+example: VALIDATION_ERROR

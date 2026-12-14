@@ -7,9 +7,12 @@ import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -18,8 +21,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import ru.job4j.socialmediaapi.shared.security.UnauthenticatedException;
-import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
-import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorViolation;
+import ru.job4j.socialmediaapi.shared.web.ApiProblems;
+
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Ошибки, общие для всех модулей. Срабатывает после собственных обработчиков модулей
@@ -28,7 +35,11 @@ import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
  * <p>
  * Технические ошибки чтения запроса (тело не читается или не прошло проверку, параметр отсутствует,
  * неверного типа или вне допустимого диапазона) обрабатываются здесь, одинаково для всех контроллеров:
- * {@code 400} с кодом VALIDATION_ERROR из API-контракта.
+ * {@code 400} с кодом VALIDATION_ERROR из API-контракта. Нарушения Bean Validation перечисляются
+ * в {@code violations}: имя поля и безопасное сообщение по типу ограничения.
+ * <p>
+ * Тело ошибки — Spring {@link ProblemDetail} ({@link ApiProblems}): {@code code} из {@link ApiErrorCode},
+ * {@code instance} (путь запроса) заполняет Spring.
  * <p>
  * Остальные стандартные ошибки Spring MVC (неизвестный URL, неподдерживаемый метод, {@code Content-Type}
  * или {@code Accept}, …) отвечает {@link ResponseEntityExceptionHandler} своим статусом и телом Spring
@@ -42,25 +53,41 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /**
+     * Порядок {@code violations}: Bean Validation отдаёт нарушения из {@code Set} в произвольном порядке,
+     * ответ должен быть стабильным для клиента и тестов.
+     */
+    private static final Comparator<ApiErrorViolation> VIOLATION_ORDER = Comparator
+            .comparing(ApiErrorViolation::getField)
+            .thenComparing(ApiErrorViolation::getMessage);
+
+    /**
      * Тело запроса не прошло проверку контракта ({@code @Valid}): нет обязательного поля, длина вне допустимой и т. п.
+     * Каждое нарушение поля — элемент {@code violations}. Отклонённое значение и сообщение Bean Validation
+     * в ответ не попадают: сообщение выбирается по типу ограничения, см. {@link #violationMessage(String)}.
+     * Нарушения упорядочены по имени поля, затем по сообщению; несколько нарушений одного поля сохраняются.
      *
-     * @return {@code 400} с телом ошибки VALIDATION_ERROR
+     * @return {@code 400} с телом ошибки VALIDATION_ERROR и {@code violations}
      */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return validationError();
+        List<ApiErrorViolation> violations = exception.getBindingResult().getFieldErrors().stream()
+                .map(GlobalExceptionHandler::violation)
+                .sorted(VIOLATION_ORDER)
+                .toList();
+        return handleExceptionInternal(exception, ApiProblems.validationProblem(violations), headers, status, request);
     }
 
     /**
      * Тело запроса не читается: некорректный JSON или значение не преобразуется (например, id не UUID).
+     * У заявок в друзья на это отвечает свой обработчик ({@code MALFORMED_JSON}).
      *
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return validationError();
+        return validationError(exception, headers, status, request);
     }
 
     /**
@@ -72,7 +99,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMissingServletRequestParameter(
             MissingServletRequestParameterException exception, HttpHeaders headers, HttpStatusCode status,
             WebRequest request) {
-        return validationError();
+        return validationError(exception, headers, status, request);
     }
 
     /**
@@ -84,7 +111,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleTypeMismatch(
             TypeMismatchException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return validationError();
+        return validationError(exception, headers, status, request);
     }
 
     /**
@@ -96,7 +123,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMissingPathVariable(
             MissingPathVariableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return validationError();
+        return validationError(exception, headers, HttpStatus.BAD_REQUEST, request);
     }
 
     /**
@@ -108,8 +135,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ApiErrorResponse> handleConstraintViolation(ConstraintViolationException exception) {
-        return CommonErrorCode.VALIDATION_ERROR.response();
+    public ProblemDetail handleConstraintViolation(ConstraintViolationException exception) {
+        return ApiProblems.validationProblem(List.of());
     }
 
     /**
@@ -119,8 +146,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 401} с телом ошибки UNAUTHORIZED
      */
     @ExceptionHandler(UnauthenticatedException.class)
-    public ResponseEntity<ApiErrorResponse> handleUnauthenticated(UnauthenticatedException exception) {
-        return CommonErrorCode.UNAUTHORIZED.response();
+    public ProblemDetail handleUnauthenticated(UnauthenticatedException exception) {
+        return ApiProblems.problem(HttpStatus.UNAUTHORIZED, ApiProblems.UNAUTHORIZED, ApiErrorCode.UNAUTHORIZED);
     }
 
     /**
@@ -132,10 +159,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 500} with the INTERNAL_ERROR error body
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException exception) {
         LOG.error("Unexpected database constraint violation: {}",
                 exception.getMostSpecificCause().getMessage(), exception);
-        return CommonErrorCode.INTERNAL_ERROR.response();
+        return internalError();
     }
 
     /**
@@ -146,19 +173,58 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 500} with the INTERNAL_ERROR error body
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
+    public ProblemDetail handleUnexpected(Exception exception) {
         LOG.error("Unexpected error: {}", exception.getMessage(), exception);
-        return CommonErrorCode.INTERNAL_ERROR.response();
+        return internalError();
     }
 
     /**
-     * Переопределяемые методы {@link ResponseEntityExceptionHandler} возвращают {@code ResponseEntity<Object>},
-     * поэтому ответ VALIDATION_ERROR копируется с теми же статусом, заголовками и телом.
+     * Ошибка ввода без перечня полей. Переопределяемые методы {@link ResponseEntityExceptionHandler} возвращают
+     * {@code ResponseEntity<Object>}; {@code handleExceptionInternal} сохраняет заголовки и отдаёт тело
+     * как {@code application/problem+json}.
      *
-     * @return {@code 400} с телом ошибки VALIDATION_ERROR и типом {@code application/problem+json}
+     * @param exception ошибка чтения запроса
+     * @param headers   заголовки ответа, подготовленные Spring
+     * @param status    статус ответа ({@code 400})
+     * @param request   текущий запрос
+     * @return {@code 400} с телом ошибки VALIDATION_ERROR без {@code violations}
      */
-    private static ResponseEntity<Object> validationError() {
-        ResponseEntity<ApiErrorResponse> response = CommonErrorCode.VALIDATION_ERROR.response();
-        return new ResponseEntity<>(response.getBody(), response.getHeaders(), response.getStatusCode());
+    private ResponseEntity<Object> validationError(
+            Exception exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(exception, ApiProblems.validationProblem(List.of()), headers, status, request);
+    }
+
+    /**
+     * @return {@code 500} с телом ошибки INTERNAL_ERROR; подробности только в журнале
+     */
+    private static ProblemDetail internalError() {
+        return ApiProblems.problem(
+                HttpStatus.INTERNAL_SERVER_ERROR, ApiProblems.INTERNAL_ERROR, ApiErrorCode.INTERNAL_ERROR);
+    }
+
+    /**
+     * @param error нарушение ограничения поля тела запроса
+     * @return элемент {@code violations}: имя поля и безопасное сообщение
+     */
+    private static ApiErrorViolation violation(FieldError error) {
+        return new ApiErrorViolation(error.getField(), violationMessage(error.getCode()));
+    }
+
+    /**
+     * Сообщение по типу ограничения Bean Validation: текст не зависит от локали и не содержит значения поля.
+     *
+     * @param constraint имя аннотации ограничения ({@code FieldError.getCode()}), может быть {@code null}
+     * @return безопасное сообщение для клиента
+     */
+    private static String violationMessage(String constraint) {
+        if (constraint == null) {
+            return "Недопустимое значение";
+        }
+        return switch (constraint) {
+            case "NotNull" -> "Поле обязательно";
+            case "Size" -> "Недопустимая длина";
+            case "Pattern" -> "Недопустимый формат";
+            default -> "Недопустимое значение";
+        };
     }
 }

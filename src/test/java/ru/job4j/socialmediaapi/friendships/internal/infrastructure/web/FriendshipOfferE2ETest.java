@@ -27,6 +27,7 @@ import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferPageWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.RejectFriendshipOfferWebResponse;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
@@ -53,7 +54,7 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
 
     /** Ожидаемое тело {@code 400} для некорректного тела или параметров (пример из контракта). */
     private static final ApiErrorResponse INVALID_REQUEST =
-            new ApiErrorResponse(400, "Некорректное тело или параметры запроса", "VALIDATION_ERROR");
+            new ApiErrorResponse(400, "Некорректное тело или параметры запроса", ApiErrorCode.VALIDATION_ERROR);
 
     /** Заголовок текущего пользователя. */
     private static final String USER_HEADER = "X-User-Id";
@@ -63,23 +64,35 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
 
     /** Ожидаемое тело {@code 401}: нет текущего пользователя (пример контракта {@code responses/unauthorized.yaml}). */
     private static final ApiErrorResponse UNAUTHORIZED =
-            new ApiErrorResponse(401, "Пользователь не определён", "UNAUTHORIZED");
+            new ApiErrorResponse(401, "Пользователь не определён", ApiErrorCode.UNAUTHORIZED);
 
     /** Ожидаемое тело {@code 200} для повторной или встречной заявки, пока заявка пары ждёт решения. */
     private static final ApiErrorResponse ALREADY_PENDING =
-            new ApiErrorResponse(200, "Предложение дружбы уже отправлено", "FRIENDSHIP_OFFER_ALREADY_PENDING");
+            new ApiErrorResponse(200, "Предложение дружбы уже отправлено",
+                    ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_PENDING);
 
     /** Ожидаемое тело {@code 404}: заявки нет или действующий пользователь не её получатель. */
     private static final ApiErrorResponse NOT_FOUND =
-            new ApiErrorResponse(404, "Предложение дружбы не найдено", "FRIENDSHIP_OFFER_NOT_FOUND");
+            new ApiErrorResponse(404, "Предложение дружбы не найдено", ApiErrorCode.FRIENDSHIP_OFFER_NOT_FOUND);
 
     /** Ожидаемое тело {@code 409} для принятой заявки. */
     private static final ApiErrorResponse ALREADY_ACCEPTED =
-            new ApiErrorResponse(409, "Предложение дружбы уже принято", "FRIENDSHIP_OFFER_ALREADY_ACCEPTED");
+            new ApiErrorResponse(409, "Предложение дружбы уже принято", ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_ACCEPTED);
 
     /** Ожидаемое тело {@code 409} для отклонённой заявки. */
     private static final ApiErrorResponse ALREADY_REJECTED =
-            new ApiErrorResponse(409, "Предложение дружбы уже отклонено", "FRIENDSHIP_OFFER_ALREADY_REJECTED");
+            new ApiErrorResponse(409, "Предложение дружбы уже отклонено",
+                    ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_REJECTED);
+
+    /** Ожидаемое тело {@code 409} для заявки самому себе. */
+    private static final ApiErrorResponse TO_SELF =
+            new ApiErrorResponse(409, "Нельзя предложить дружбу самому себе.", ApiErrorCode.FRIENDSHIP_OFFER_TO_SELF);
+
+    /**
+     * Поля тела, которые сравнение не учитывает: {@code title} и {@code instance} заполняет Spring,
+     * {@code violations} проверяет {@code FriendshipOfferControllerTest}.
+     */
+    private static final String[] IGNORED_FIELDS = {"title", "instance", "violations"};
 
     /** HTTP-клиент, привязанный к случайному порту запущенного приложения. */
     @Autowired
@@ -197,9 +210,15 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
             return Stream.of(
                     Arguments.of("нет toUserId", "{}"),
                     Arguments.of("toUserId null", "{\"toUserId\":null}"),
-                    Arguments.of("toUserId не UUID", "{\"toUserId\":\"x\"}"),
-                    Arguments.of("заявка самому себе (toUserId = X-User-Id)", "{\"toUserId\":\"%s\"}".formatted(SELF))
+                    Arguments.of("toUserId не UUID", "{\"toUserId\":\"x\"}")
             );
+        }
+
+        @Test
+        @DisplayName("Заявка самому себе (toUserId = X-User-Id): 409 FRIENDSHIP_OFFER_TO_SELF")
+        void whenOfferToSelfThenConflict() {
+            expectError(postJson("/create", SELF, "{\"toUserId\":\"%s\"}".formatted(SELF)),
+                    HttpStatus.CONFLICT, TO_SELF);
         }
 
         @Test
@@ -564,6 +583,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
     private static void expectError(ResponseEntity<?> response, HttpStatus status, ApiErrorResponse expected) {
         assertThat(response.getStatusCode()).isEqualTo(status);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(response.getBody()).isEqualTo(expected);
+        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields(IGNORED_FIELDS).isEqualTo(expected);
     }
 }

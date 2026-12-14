@@ -14,6 +14,7 @@ import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.C
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.AcceptFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.CreateFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendPageWebResponse;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
@@ -97,8 +98,9 @@ class FriendshipE2ETest extends PostgreSqlIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(response.getBody()).isEqualTo(
-                new ApiErrorResponse(400, "Некорректное тело или параметры запроса", "VALIDATION_ERROR"));
+        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance")
+                .isEqualTo(new ApiErrorResponse(400, "Некорректное тело или параметры запроса",
+                        ApiErrorCode.VALIDATION_ERROR));
     }
 
     private FriendPageWebResponse getPage(UUID userId) {

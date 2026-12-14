@@ -85,10 +85,24 @@ post:
         application/problem+json:
           schema:
             $ref: '../schemas/api-error-response.yaml'
-          example:
-            status: 400
-            detail: Некорректное тело или параметры запроса
-            code: VALIDATION_ERROR
+          examples:
+            validationError:
+              summary: Тело нарушает ограничения DTO
+              value:
+                status: 400
+                detail: Некорректное тело или параметры запроса
+                instance: /api/v1/subscribes
+                code: VALIDATION_ERROR
+                violations:
+                  - field: userId
+                    message: Поле обязательно
+            unreadable:
+              summary: Тело не читается или параметр неверного типа, без violations
+              value:
+                status: 400
+                detail: Некорректное тело или параметры запроса
+                instance: /api/v1/subscribes
+                code: VALIDATION_ERROR
     '401':
       $ref: '../responses/unauthorized.yaml'
     '500':

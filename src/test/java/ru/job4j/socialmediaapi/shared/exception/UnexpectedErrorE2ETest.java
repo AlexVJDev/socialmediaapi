@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import ru.job4j.socialmediaapi.E2ETest;
 import ru.job4j.socialmediaapi.friendships.internal.application.usecase.GetFriendshipOffer;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
@@ -45,7 +46,7 @@ class UnexpectedErrorE2ETest extends PostgreSqlIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(response.getBody())
-                .isEqualTo(new ApiErrorResponse(500, "Внутренняя ошибка сервера", "INTERNAL_ERROR"));
+        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance")
+                .isEqualTo(new ApiErrorResponse(500, "Внутренняя ошибка сервера", ApiErrorCode.INTERNAL_ERROR));
     }
 }

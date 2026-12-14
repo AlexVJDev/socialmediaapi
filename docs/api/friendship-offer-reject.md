@@ -91,11 +91,29 @@ Content-Type: application/json
 
 ## Возможные ошибки
 
-Тело ответа с ошибкой: `{"status": ..., "detail": "...", "code": "..."}`, `Content-Type: application/problem+json`.
+Тело ответа с ошибкой — Problem Details (`Content-Type: application/problem+json`): `{"title", "status", "detail", "instance", "code"}`. `code` — значение из схемы `ApiErrorCode`, `instance` — путь запроса. При нарушении ограничений полей тела (`VALIDATION_ERROR`) добавляется `violations`: `[{"field", "message"}]` — имя поля и безопасное сообщение, без отклонённого значения.
+
+Пример `400` без `offerId`:
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Некорректное тело или параметры запроса",
+  "instance": "/api/v1/friendship-offer/reject",
+  "code": "VALIDATION_ERROR",
+  "violations": [
+    {
+      "field": "offerId",
+      "message": "Поле обязательно"
+    }
+  ]
+}
+```
 
 | HTTP-статус | `code` | Ситуация |
 | --- | --- | --- |
-| `400 Bad Request` | `VALIDATION_ERROR` | Отсутствует `offerId` или он не является UUID. |
+| `400 Bad Request` | `VALIDATION_ERROR` | Нет `offerId` (с `violations`) или он не является UUID (без `violations`). |
 | `400 Bad Request` | `MALFORMED_JSON` | Тело запроса не JSON или отсутствует. |
 | `401 Unauthorized` | `UNAUTHORIZED` | Заголовок `X-User-Id` отсутствует или не UUID. |
 | `404 Not Found` | `FRIENDSHIP_OFFER_NOT_FOUND` | Предложения нет или `X-User-Id` не является его получателем. |

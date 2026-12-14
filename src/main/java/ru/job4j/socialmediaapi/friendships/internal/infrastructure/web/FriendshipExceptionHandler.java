@@ -2,12 +2,13 @@ package ru.job4j.socialmediaapi.friendships.internal.infrastructure.web;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.IncompleteFriendCursorException;
-import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
-import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiProblems;
+
+import java.util.List;
 
 /**
  * Прикладные отказы эндпоинта друзей → HTTP-ответы API-контракта.
@@ -26,7 +27,7 @@ public class FriendshipExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @ExceptionHandler(IncompleteFriendCursorException.class)
-    public ResponseEntity<ApiErrorResponse> handleIncompleteCursor() {
-        return CommonErrorCode.VALIDATION_ERROR.response();
+    public ProblemDetail handleIncompleteCursor() {
+        return ApiProblems.validationProblem(List.of());
     }
 }

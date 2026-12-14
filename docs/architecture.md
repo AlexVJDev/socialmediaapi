@@ -154,12 +154,16 @@
 Ошибки определяются в слое, которому принадлежит нарушенное правило или
 контракт. Технические ошибки преобразуются на границе адаптера, а ошибки,
 которые должен обрабатывать другой модуль, описываются в публичном `api`.
-HTTP-коды ошибок модуля — в его `infrastructure.web`: обработчик `*ExceptionHandler`
-(`@RestControllerAdvice(assignableTypes = <контроллеры модуля>)`, `@Order(Ordered.HIGHEST_PRECEDENCE)`)
-и перечисление `web.error.ErrorCode`. Обработчик модуля ограничен своими контроллерами, поэтому
-коды одного модуля не достаются эндпоинтам другого. Общий ответ `500 INTERNAL_ERROR` —
+HTTP-ответы на ошибки модуля — в его `infrastructure.web`: обработчик `*ExceptionHandler`
+(`@RestControllerAdvice(assignableTypes = <контроллеры модуля>)`, `@Order(Ordered.HIGHEST_PRECEDENCE)`),
+тексты `detail` — константы этого обработчика. Обработчик модуля ограничен своими контроллерами, поэтому
+коды одного модуля не достаются эндпоинтам другого. Коды ошибок всего API — enum `shared.web.ApiErrorCode`,
+сгенерированный из `docs/api/schemas/api-error-code.yaml`: новый код сначала добавляется в контракт.
+Тело ошибки — Spring `ProblemDetail` (`application/problem+json`, схема `api-error-response.yaml`),
+его строит `shared.web.ApiProblems` (`problem(status, detail, code)`, `validationProblem(violations)`);
+`instance` заполняет Spring. Общие ошибки (ввод, `401`, `500 INTERNAL_ERROR`, `violations` Bean Validation) —
 `shared.exception.GlobalExceptionHandler` (`@Order(Ordered.LOWEST_PRECEDENCE)`, срабатывает после
-обработчиков модулей); тело ошибки `{code, message}` — `shared.web.ErrorResponse`.
+обработчиков модулей).
 
 ## Типовая структура файлов и пакетов
 
@@ -196,7 +200,6 @@ HTTP-коды ошибок модуля — в его `infrastructure.web`: об
         │   ├── *ExceptionHandler.java # Ошибки модуля → HTTP (@RestControllerAdvice)
         │   ├── request/              # *WebRequest, проверка формата (Bean Validation)
         │   ├── response/             # *WebResponse
-        │   ├── error/                # ErrorCode модуля
         │   └── mapper/               # *WebMapper
         ├── persistence/
         │   ├── row/                  # *Row — запись = строка таблицы

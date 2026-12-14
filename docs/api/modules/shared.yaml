@@ -1,5 +1,6 @@
 # Входная спецификация общих моделей для генерации кода (execution shared-api-errors в pom.xml).
 # Путей нет: модели генерируются один раз в пакет shared.web, модули подключают их через importMappings.
+# ApiErrorCode — enum кодов ошибок для обработчиков; ApiErrorViolation — элемент violations.
 openapi: 3.0.3
 info:
   title: API социальной сети — общие модели
@@ -9,3 +10,7 @@ components:
   schemas:
     api-error-response:
       $ref: '../schemas/api-error-response.yaml'
+    api-error-code:
+      $ref: '../schemas/api-error-code.yaml'
+    api-error-violation:
+      $ref: '../schemas/api-error-violation.yaml'

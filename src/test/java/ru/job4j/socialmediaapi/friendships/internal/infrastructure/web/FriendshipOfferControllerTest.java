@@ -63,13 +63,29 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
             "нет toUserId                | {}",
-            "toUserId null               | {\"toUserId\":null}",
+            "toUserId null               | {\"toUserId\":null}"
+    })
+    @DisplayName("create без toUserId: 400 VALIDATION_ERROR, в violations поле toUserId, заявка не создаётся")
+    void whenCreateWithoutToUserIdThenViolation(String situation, String template) throws Exception {
+        var fromUserId = UUID.randomUUID();
+
+        expectError(create(fromUserId, template), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.violations.length()").value(1))
+                .andExpect(jsonPath("$.violations[0].field").value("toUserId"))
+                .andExpect(jsonPath("$.violations[0].message").value("Поле обязательно"));
+
+        assertThat(offersFrom(fromUserId)).isZero();
+        assertThat(subscriptionsOf(fromUserId)).isZero();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
             "toUserId не UUID            | {\"toUserId\":\"not-a-uuid\"}",
             "toUserId пустая строка      | {\"toUserId\":\"\"}",
             "toUserId UUID без дефисов   | {\"toUserId\":\"0b6f3c9e6a1d4c2e9f5a2d7b8e1c4a01\"}",
             "toUserId число, не строка   | {\"toUserId\":123}"
     })
-    @DisplayName("create с отсутствующим, null или не UUID toUserId: 400 VALIDATION_ERROR, "
+    @DisplayName("create с пустым или не UUID toUserId: 400 VALIDATION_ERROR, "
             + "заявка и подписка не создаются")
     void whenCreateWithInvalidIdsThenBadRequest(String situation, String template) throws Exception {
         var fromUserId = UUID.randomUUID();
@@ -96,11 +112,12 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    @DisplayName("Заявка самому себе (toUserId = X-User-Id): 400 VALIDATION_ERROR, заявка и подписка не создаются")
-    void whenOfferToSelfThenBadRequest() throws Exception {
+    @DisplayName("Заявка самому себе (toUserId = X-User-Id): 409 FRIENDSHIP_OFFER_TO_SELF, "
+            + "заявка и подписка не создаются")
+    void whenOfferToSelfThenConflict() throws Exception {
         var userId = UUID.randomUUID();
 
-        expectError(create(userId, body(userId)), 400, "VALIDATION_ERROR");
+        expectError(create(userId, body(userId)), 409, "FRIENDSHIP_OFFER_TO_SELF");
         assertThat(offersFrom(userId)).isZero();
         assertThat(subscriptionsOf(userId)).isZero();
     }
@@ -187,7 +204,7 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
             "ACCEPTED, FRIENDSHIP_OFFER_ALREADY_ACCEPTED",
             "REJECTED, FRIENDSHIP_OFFER_ALREADY_REJECTED"
     })
-    @DisplayName("Повтор ACCEPTED/REJECTED: 409 с кодом статуса существующей заявки, данные не меняются")
+    @DisplayName("Повтор ACCEPTED/REJECTED: 409 с кодом статуса существующей заявки и instance, данные не меняются")
     void whenRepeatOfferThenConflict(String offerStatus, String code) throws Exception {
         var fromUserId = UUID.randomUUID();
         var toUserId = UUID.randomUUID();
@@ -197,7 +214,8 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
                 offerStatus, fromUserId, toUserId
         );
 
-        expectError(create(fromUserId, body(toUserId)), 409, code);
+        expectError(create(fromUserId, body(toUserId)), 409, code)
+                .andExpect(jsonPath("$.instance").value(CREATE));
 
         assertThat(offersFrom(fromUserId)).isOne();
         assertThat(offerStatus(fromUserId, toUserId)).isEqualTo(offerStatus);
@@ -381,8 +399,8 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
                 .content(json));
     }
 
-    private static void expectError(ResultActions actions, int status, String code) throws Exception {
-        actions.andExpect(status().is(status))
+    private static ResultActions expectError(ResultActions actions, int status, String code) throws Exception {
+        return actions.andExpect(status().is(status))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(status))
                 .andExpect(jsonPath("$.code").value(code))

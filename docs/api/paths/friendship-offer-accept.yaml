@@ -65,7 +65,8 @@ post:
                 example: '2026-10-01T10:05:00Z'
     '400':
       description: >-
-        Некорректный запрос: отсутствует `offerId` или он не является UUID ('VALIDATION_ERROR');
+        Некорректный запрос: отсутствует `offerId` ('VALIDATION_ERROR' с `violations`)
+        или он не является UUID ('VALIDATION_ERROR' без `violations`);
         тело не JSON или отсутствует ('MALFORMED_JSON').
         Невалидное тело без X-User-Id — тоже `400`: тело проверяется раньше заголовка
       content:
@@ -77,11 +78,16 @@ post:
               value:
                 status: 400
                 detail: Некорректное тело или параметры запроса
+                instance: /api/v1/friendship-offer/accept
                 code: VALIDATION_ERROR
+                violations:
+                  - field: offerId
+                    message: Поле обязательно
             malformedJson:
               value:
                 status: 400
                 detail: Не удалось прочитать JSON запроса.
+                instance: /api/v1/friendship-offer/accept
                 code: MALFORMED_JSON
     '401':
       $ref: '../responses/unauthorized.yaml'
@@ -96,6 +102,7 @@ post:
           example:
             status: 404
             detail: Предложение дружбы не найдено
+            instance: /api/v1/friendship-offer/accept
             code: FRIENDSHIP_OFFER_NOT_FOUND
     '409':
       description: >-
@@ -110,11 +117,13 @@ post:
               value:
                 status: 409
                 detail: Предложение дружбы уже принято
+                instance: /api/v1/friendship-offer/accept
                 code: FRIENDSHIP_OFFER_ALREADY_ACCEPTED
             rejected:
               value:
                 status: 409
                 detail: Предложение дружбы уже отклонено
+                instance: /api/v1/friendship-offer/accept
                 code: FRIENDSHIP_OFFER_ALREADY_REJECTED
     '500':
       $ref: '../responses/internal-error.yaml'

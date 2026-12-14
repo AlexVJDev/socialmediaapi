@@ -2,14 +2,16 @@ package ru.job4j.socialmediaapi.posts.internal.infrastructure.web;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.job4j.socialmediaapi.posts.internal.application.exception.IncompleteFeedCursorException;
 import ru.job4j.socialmediaapi.posts.internal.domain.exception.PostNotFoundException;
-import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.error.PostErrorCode;
-import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
-import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiProblems;
+
+import java.util.List;
 
 /**
  * Прикладные отказы эндпоинтов постов и ленты → HTTP-ответы API-контракта.
@@ -22,6 +24,9 @@ import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class PostExceptionHandler {
 
+    /** {@code detail} ошибки POST_NOT_FOUND. */
+    private static final String POST_NOT_FOUND = "Пост не найден";
+
     /**
      * В запросе страницы постов или ленты задана только одна часть курсора
      * ({@code afterCreatedAt} или {@code afterId}).
@@ -29,15 +34,17 @@ public class PostExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @ExceptionHandler(IncompleteFeedCursorException.class)
-    public ResponseEntity<ApiErrorResponse> handleIncompleteCursor() {
-        return CommonErrorCode.VALIDATION_ERROR.response();
+    public ProblemDetail handleIncompleteCursor() {
+        return ApiProblems.validationProblem(List.of());
     }
 
     /**
-     * @return {@code 404} with the POST_NOT_FOUND error body
+     * Поста нет или он удалён.
+     *
+     * @return {@code 404} с телом ошибки POST_NOT_FOUND
      */
     @ExceptionHandler(PostNotFoundException.class)
-    public ResponseEntity<ApiErrorResponse> handleNotFound() {
-        return PostErrorCode.POST_NOT_FOUND.response();
+    public ProblemDetail handleNotFound() {
+        return ApiProblems.problem(HttpStatus.NOT_FOUND, POST_NOT_FOUND, ApiErrorCode.POST_NOT_FOUND);
     }
 }

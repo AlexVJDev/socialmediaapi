@@ -4,13 +4,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
-import ru.job4j.socialmediaapi.shared.web.CommonErrorCode;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.error.FriendshipOfferErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
+import ru.job4j.socialmediaapi.shared.web.ApiProblems;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipOfferAlreadyExistsException;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.IncompleteFriendshipOfferCursorException;
@@ -20,12 +20,15 @@ import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipO
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipRequestNotFoundException;
 import tools.jackson.databind.DatabindException;
 
+import java.util.List;
+
 /**
  * Прикладные отказы эндпоинтов заявок в друзья → HTTP-ответы API-контракта.
  * Действует только для {@link FriendshipOfferController}; срабатывает раньше общего
  * {@code shared.exception.GlobalExceptionHandler}. Технические ошибки чтения запроса (тело невалидно,
  * параметр отсутствует, неверного типа или вне диапазона) здесь не обрабатываются: на них отвечает
  * {@code GlobalExceptionHandler}. Исключение — нечитаемое тело, см. {@link #handleUnreadableBody}.
+ * Тело ошибки — {@code ProblemDetail} с {@code code} из {@code ApiErrorCode} (см. {@link ApiProblems}).
  */
 @RestControllerAdvice(assignableTypes = FriendshipOfferController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -34,19 +37,44 @@ public class FriendshipOfferExceptionHandler {
     /** Логирует дубликат, статус которого не удалось прочитать. */
     private static final Logger LOG = LoggerFactory.getLogger(FriendshipOfferExceptionHandler.class);
 
+    /** {@code detail} ошибки FRIENDSHIP_OFFER_TO_SELF. */
+    private static final String TO_SELF = "Нельзя предложить дружбу самому себе.";
+
+    /** {@code detail} ответа FRIENDSHIP_OFFER_ALREADY_PENDING. */
+    private static final String ALREADY_PENDING = "Предложение дружбы уже отправлено";
+
+    /** {@code detail} ошибки FRIENDSHIP_OFFER_NOT_FOUND. */
+    private static final String NOT_FOUND = "Предложение дружбы не найдено";
+
+    /** {@code detail} ошибки FRIENDSHIP_OFFER_ALREADY_ACCEPTED. */
+    private static final String ALREADY_ACCEPTED = "Предложение дружбы уже принято";
+
+    /** {@code detail} ошибки FRIENDSHIP_OFFER_ALREADY_REJECTED. */
+    private static final String ALREADY_REJECTED = "Предложение дружбы уже отклонено";
+
+    /** {@code detail} ошибки FRIENDSHIP_OFFER_ALREADY_EXISTS. */
+    private static final String ALREADY_EXISTS = "Предложение дружбы для этой пары уже существует";
+
     /**
-     * Прикладные правила входных данных заявок: заявка самому себе ({@code toUserId} = {@code X-User-Id})
-     * или в запросе страницы заявок задана только одна часть курсора. Код тот же, что у технических ошибок
+     * Заявка самому себе ({@code toUserId} = {@code X-User-Id}): запрос прочитан и корректен,
+     * но противоречит правилу заявок.
+     *
+     * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_TO_SELF
+     */
+    @ExceptionHandler(FriendshipOfferToSelfException.class)
+    public ProblemDetail handleToSelf() {
+        return ApiProblems.problem(HttpStatus.CONFLICT, TO_SELF, ApiErrorCode.FRIENDSHIP_OFFER_TO_SELF);
+    }
+
+    /**
+     * В запросе страницы заявок задана только одна часть курсора. Код тот же, что у технических ошибок
      * запроса, — VALIDATION_ERROR.
      *
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
-    @ExceptionHandler({
-            FriendshipOfferToSelfException.class,
-            IncompleteFriendshipOfferCursorException.class
-    })
-    public ResponseEntity<ApiErrorResponse> handleInvalidRequest() {
-        return CommonErrorCode.VALIDATION_ERROR.response();
+    @ExceptionHandler(IncompleteFriendshipOfferCursorException.class)
+    public ProblemDetail handleIncompleteCursor() {
+        return ApiProblems.validationProblem(List.of());
     }
 
     /**
@@ -62,11 +90,11 @@ public class FriendshipOfferExceptionHandler {
      * @return {@code 400} с телом ошибки MALFORMED_JSON или VALIDATION_ERROR
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException exception) {
         if (exception.getCause() instanceof DatabindException) {
-            return CommonErrorCode.VALIDATION_ERROR.response();
+            return ApiProblems.validationProblem(List.of());
         }
-        return CommonErrorCode.MALFORMED_JSON.response();
+        return ApiProblems.problem(HttpStatus.BAD_REQUEST, ApiProblems.MALFORMED_JSON, ApiErrorCode.MALFORMED_JSON);
     }
 
     /**
@@ -76,8 +104,8 @@ public class FriendshipOfferExceptionHandler {
      * @return {@code 200} с телом FRIENDSHIP_OFFER_ALREADY_PENDING
      */
     @ExceptionHandler(FriendshipOfferAlreadyPendingException.class)
-    public ResponseEntity<ApiErrorResponse> handleAlreadyPending() {
-        return FriendshipOfferErrorCode.FRIENDSHIP_OFFER_ALREADY_PENDING.response();
+    public ProblemDetail handleAlreadyPending() {
+        return ApiProblems.problem(HttpStatus.OK, ALREADY_PENDING, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_PENDING);
     }
 
     /**
@@ -87,18 +115,30 @@ public class FriendshipOfferExceptionHandler {
      * @return {@code 404} с телом ошибки FRIENDSHIP_OFFER_NOT_FOUND
      */
     @ExceptionHandler(FriendshipRequestNotFoundException.class)
-    public ResponseEntity<ApiErrorResponse> handleNotFound() {
-        return FriendshipOfferErrorCode.FRIENDSHIP_OFFER_NOT_FOUND.response();
+    public ProblemDetail handleNotFound() {
+        return ApiProblems.problem(HttpStatus.NOT_FOUND, NOT_FOUND, ApiErrorCode.FRIENDSHIP_OFFER_NOT_FOUND);
     }
 
+    /**
+     * Заявка пары уже принята: повторная или встречная заявка, повторное решение.
+     *
+     * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_ACCEPTED
+     */
     @ExceptionHandler(FriendshipOfferAlreadyAcceptedException.class)
-    public ResponseEntity<ApiErrorResponse> handleAlreadyAccepted() {
-        return FriendshipOfferErrorCode.FRIENDSHIP_OFFER_ALREADY_ACCEPTED.response();
+    public ProblemDetail handleAlreadyAccepted() {
+        return ApiProblems.problem(
+                HttpStatus.CONFLICT, ALREADY_ACCEPTED, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_ACCEPTED);
     }
 
+    /**
+     * Заявка пары уже отклонена: повторная или встречная заявка, повторное решение.
+     *
+     * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_REJECTED
+     */
     @ExceptionHandler(FriendshipOfferAlreadyRejectedException.class)
-    public ResponseEntity<ApiErrorResponse> handleAlreadyRejected() {
-        return FriendshipOfferErrorCode.FRIENDSHIP_OFFER_ALREADY_REJECTED.response();
+    public ProblemDetail handleAlreadyRejected() {
+        return ApiProblems.problem(
+                HttpStatus.CONFLICT, ALREADY_REJECTED, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_REJECTED);
     }
 
     /**
@@ -111,9 +151,9 @@ public class FriendshipOfferExceptionHandler {
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_EXISTS
      */
     @ExceptionHandler(FriendshipOfferAlreadyExistsException.class)
-    public ResponseEntity<ApiErrorResponse> handleAlreadyExists(FriendshipOfferAlreadyExistsException exception) {
+    public ProblemDetail handleAlreadyExists(FriendshipOfferAlreadyExistsException exception) {
         LOG.warn("Friendship offer already exists but its status could not be read: {}",
                 exception.getMessage(), exception);
-        return FriendshipOfferErrorCode.FRIENDSHIP_OFFER_ALREADY_EXISTS.response();
+        return ApiProblems.problem(HttpStatus.CONFLICT, ALREADY_EXISTS, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_EXISTS);
     }
 }

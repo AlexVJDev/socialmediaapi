@@ -66,11 +66,12 @@ post:
           example:
             status: 200
             detail: Предложение дружбы уже отправлено
+            instance: /api/v1/friendship-offer/create
             code: FRIENDSHIP_OFFER_ALREADY_PENDING
     '400':
       description: >-
-        Некорректный запрос: отсутствует `toUserId` или он не является UUID ('VALIDATION_ERROR'),
-        либо `toUserId` совпадает с X-User-Id (предложение дружбы самому себе, 'VALIDATION_ERROR');
+        Некорректный запрос: отсутствует `toUserId` ('VALIDATION_ERROR' с `violations`)
+        или он не является UUID ('VALIDATION_ERROR' без `violations`);
         тело не JSON или отсутствует ('MALFORMED_JSON').
         Невалидное тело без X-User-Id — тоже `400`: тело проверяется раньше заголовка
       content:
@@ -82,11 +83,16 @@ post:
               value:
                 status: 400
                 detail: Некорректное тело или параметры запроса
+                instance: /api/v1/friendship-offer/create
                 code: VALIDATION_ERROR
+                violations:
+                  - field: toUserId
+                    message: Поле обязательно
             malformedJson:
               value:
                 status: 400
                 detail: Не удалось прочитать JSON запроса.
+                instance: /api/v1/friendship-offer/create
                 code: MALFORMED_JSON
     '401':
       $ref: '../responses/unauthorized.yaml'
@@ -94,7 +100,8 @@ post:
       description: >-
         Предложение дружбы между этими пользователями (в том же направлении или встречное) уже существует
         и его статус отличен от 'PENDING' ('ACCEPTED' или 'REJECTED'), либо заявка пары есть,
-        но её статус не удалось прочитать ('FRIENDSHIP_OFFER_ALREADY_EXISTS')
+        но её статус не удалось прочитать ('FRIENDSHIP_OFFER_ALREADY_EXISTS');
+        либо `toUserId` совпадает с X-User-Id — предложение дружбы самому себе ('FRIENDSHIP_OFFER_TO_SELF')
       content:
         application/problem+json:
           schema:
@@ -104,16 +111,25 @@ post:
               value:
                 status: 409
                 detail: Предложение дружбы уже принято
+                instance: /api/v1/friendship-offer/create
                 code: FRIENDSHIP_OFFER_ALREADY_ACCEPTED
             rejected:
               value:
                 status: 409
                 detail: Предложение дружбы уже отклонено
+                instance: /api/v1/friendship-offer/create
                 code: FRIENDSHIP_OFFER_ALREADY_REJECTED
             exists:
               value:
                 status: 409
                 detail: Предложение дружбы для этой пары уже существует
+                instance: /api/v1/friendship-offer/create
                 code: FRIENDSHIP_OFFER_ALREADY_EXISTS
+            toSelf:
+              value:
+                status: 409
+                detail: Нельзя предложить дружбу самому себе.
+                instance: /api/v1/friendship-offer/create
+                code: FRIENDSHIP_OFFER_TO_SELF
     '500':
       $ref: '../responses/internal-error.yaml'

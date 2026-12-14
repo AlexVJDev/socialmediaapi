@@ -64,6 +64,7 @@ public class FriendshipOfferController implements FriendshipOfferApi {
      * {@code PENDING} → {@code 200} FRIENDSHIP_OFFER_ALREADY_PENDING,
      * {@code ACCEPTED} / {@code REJECTED} → {@code 409} с кодом статуса,
      * статус прочитать не удалось → {@code 409} FRIENDSHIP_OFFER_ALREADY_EXISTS.
+     * Заявка самому себе → {@code 409} FRIENDSHIP_OFFER_TO_SELF.
      * Отправитель — текущий пользователь.
      *
      * @param request получатель заявки
