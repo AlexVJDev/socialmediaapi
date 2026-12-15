@@ -45,6 +45,11 @@ class CreateFriendshipOfferConcurrencyTest extends PostgreSqlIntegrationTest {
         var command = new CreateFriendshipOfferCommand(UUID.randomUUID(), UUID.randomUUID());
 
         assertOneCreatedAndOneAlreadyPending(command, command);
+
+        assertThat(count(
+                "SELECT count(*) FROM subscriptions WHERE follower_id = ? AND followed_id = ?",
+                command.fromUserId(), command.toUserId()
+        )).isOne();
     }
 
     @RepeatedTest(10)
@@ -59,6 +64,10 @@ class CreateFriendshipOfferConcurrencyTest extends PostgreSqlIntegrationTest {
                 new CreateFriendshipOfferCommand(borisId, aliceId)
         );
 
+        assertThat(count(
+                "SELECT count(*) FROM subscriptions WHERE follower_id = ? AND followed_id = ?",
+                created.fromUserId(), created.toUserId()
+        )).isOne();
         assertThat(count(
                 "SELECT count(*) FROM subscriptions WHERE follower_id = ? AND followed_id = ?",
                 created.toUserId(), created.fromUserId()
