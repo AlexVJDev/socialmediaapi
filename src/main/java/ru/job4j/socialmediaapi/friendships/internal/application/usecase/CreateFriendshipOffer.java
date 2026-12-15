@@ -8,7 +8,6 @@ import ru.job4j.socialmediaapi.friendships.internal.application.model.CreateFrie
 import ru.job4j.socialmediaapi.friendships.internal.application.model.CreateFriendshipOfferResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.FriendshipOfferRepository;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferResponse;
-import ru.job4j.socialmediaapi.subscriptions.api.Subscriptions;
 import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOffer;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipOfferAlreadyExistsException;
@@ -26,9 +25,7 @@ import java.time.Clock;
  * или одновременная) завершается {@link FriendshipOfferAlreadyExistsException}. Хранилище пропускает такую
  * вставку без ошибки БД, транзакция остаётся рабочей, и сервис читает существующую заявку и бросает ошибку
  * её статуса: {@link FriendshipOfferAlreadyPendingException}, {@link FriendshipOfferAlreadyAcceptedException}
- * или {@link FriendshipOfferAlreadyRejectedException}; затем транзакция откатывается. Подписка отправителя
- * вставляется с {@code ON CONFLICT DO NOTHING}, поэтому подписка, созданная одновременно (например, принятием
- * встречной заявки), не ошибка.
+ * или {@link FriendshipOfferAlreadyRejectedException}; затем транзакция откатывается.
  *
  * <p>Правила новой заявки (id заданы, не самому себе, {@code PENDING}) проверяет {@link FriendshipOffer#create}
  * до обращения к БД.
@@ -40,18 +37,14 @@ public class CreateFriendshipOffer {
     /** Хранилище заявок в друзья. */
     private final FriendshipOfferRepository friendshipOfferRepository;
 
-    /** Подписывает отправителя на получателя (api модуля subscriptions). */
-    private final Subscriptions subscriptions;
-
     /** Преобразует доменную заявку в запрос порта, а ответ порта — в результат сценария. */
     private final FriendshipOfferApplicationMapper mapper;
 
-    /** Источник времени создания заявок и подписок. */
+    /** Источник времени создания заявок. */
     private final Clock clock;
 
     /**
-     * Создаёт заявку в друзья в статусе {@code PENDING} и подписывает отправителя на получателя,
-     * если он ещё не подписан.
+     * Создаёт заявку в друзья в статусе {@code PENDING}.
      *
      * @param command отправитель и получатель заявки
      * @return созданная заявка
@@ -70,7 +63,6 @@ public class CreateFriendshipOffer {
         } catch (FriendshipOfferAlreadyExistsException e) {
             throw alreadyExistsError(offer, e);
         }
-        subscriptions.subscribeIfAbsent(offer.fromUserId(), offer.toUserId(), offer.createdAt());
         return mapper.toResult(created);
     }
 

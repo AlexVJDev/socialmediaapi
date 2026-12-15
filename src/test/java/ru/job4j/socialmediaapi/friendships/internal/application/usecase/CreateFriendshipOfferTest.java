@@ -18,7 +18,6 @@ import ru.job4j.socialmediaapi.friendships.internal.application.port.FriendshipO
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferRequest;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferResponse;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.FindFriendshipOfferResponse;
-import ru.job4j.socialmediaapi.subscriptions.api.Subscriptions;
 import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipOfferAlreadyExistsException;
@@ -36,7 +35,6 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -58,10 +56,6 @@ class CreateFriendshipOfferTest {
     @Mock
     private FriendshipOfferRepository friendshipOfferRepository;
 
-    /** Mocked API of the subscriptions module. */
-    @Mock
-    private Subscriptions subscriptions;
-
     /** Use case under test. */
     private CreateFriendshipOffer useCase;
 
@@ -69,7 +63,6 @@ class CreateFriendshipOfferTest {
     void setUp() {
         useCase = new CreateFriendshipOffer(
                 friendshipOfferRepository,
-                subscriptions,
                 Mappers.getMapper(FriendshipOfferApplicationMapper.class),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -82,12 +75,12 @@ class CreateFriendshipOfferTest {
 
         assertThatThrownBy(() -> useCase.create(command))
                 .isInstanceOf(FriendshipOfferToSelfException.class);
-        verifyNoInteractions(friendshipOfferRepository, subscriptions);
+        verifyNoInteractions(friendshipOfferRepository);
     }
 
     @Test
-    @DisplayName("Заявки нет: создаётся заявка PENDING и подписка инициатора на получателя")
-    void whenOfferNotExistsThenCreateOfferAndSubscription() {
+    @DisplayName("Заявки нет: создаётся заявка PENDING")
+    void whenOfferNotExistsThenCreateOffer() {
         when(friendshipOfferRepository.createFriendshipOffer(any()))
                 .thenAnswer(invocation -> saved(invocation.getArgument(0)));
 
@@ -102,29 +95,14 @@ class CreateFriendshipOfferTest {
         assertThat(offer.createdAt()).isEqualTo(NOW);
         assertThat(offer.updatedAt()).isEqualTo(NOW);
 
-        verify(subscriptions).subscribeIfAbsent(FROM_USER_ID, TO_USER_ID, NOW);
-
         assertThat(result).isEqualTo(new CreateFriendshipOfferResult(
                 offer.id(), FROM_USER_ID, TO_USER_ID, FriendshipOfferStatus.PENDING, NOW
         ));
     }
 
-    @Test
-    @DisplayName("Заявки нет, подписка уже есть (в том числе создана параллельно): заявка всё равно создаётся")
-    void whenOfferNotExistsAndSubscriptionExistsThenOfferCreated() {
-        when(friendshipOfferRepository.createFriendshipOffer(any()))
-                .thenAnswer(invocation -> saved(invocation.getArgument(0)));
-        when(subscriptions.subscribeIfAbsent(FROM_USER_ID, TO_USER_ID, NOW)).thenReturn(false);
-
-        var result = useCase.create(command());
-
-        assertThat(result.fromUserId()).isEqualTo(FROM_USER_ID);
-        verify(friendshipOfferRepository, never()).findByPair(any(), any());
-    }
-
     @ParameterizedTest
     @MethodSource("existingStatusErrors")
-    @DisplayName("Заявка уже есть (в том числе создана параллельно): исключение по её статусу, подписка не создаётся")
+    @DisplayName("Заявка уже есть (в том числе создана параллельно): исключение по её статусу")
     void whenOfferAlreadyExistsThenThrowExceptionOfItsStatus(
             FriendshipOfferStatus status, Class<? extends RuntimeException> expected
     ) {
@@ -134,12 +112,11 @@ class CreateFriendshipOfferTest {
                 .thenReturn(Optional.of(existing(status)));
 
         assertThatThrownBy(() -> useCase.create(command())).isInstanceOf(expected);
-        verifyNoInteractions(subscriptions);
     }
 
     @Test
     @DisplayName("Встречная заявка уже есть и ждёт решения: FriendshipOfferAlreadyPendingException "
-            + "с направлением существующей заявки, подписка не создаётся")
+            + "с направлением существующей заявки")
     void whenCounterOfferPendingThenThrowAlreadyPendingWithItsDirection() {
         var counterId = UUID.randomUUID();
         when(friendshipOfferRepository.createFriendshipOffer(any()))
@@ -153,7 +130,6 @@ class CreateFriendshipOfferTest {
                 .isInstanceOf(FriendshipOfferAlreadyPendingException.class)
                 .hasMessage("Offer friendship %s from user %s to user %s already waits for a decision"
                         .formatted(counterId, TO_USER_ID, FROM_USER_ID));
-        verifyNoInteractions(subscriptions);
     }
 
     @Test
@@ -164,7 +140,6 @@ class CreateFriendshipOfferTest {
         when(friendshipOfferRepository.findByPair(FROM_USER_ID, TO_USER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.create(command())).isSameAs(duplicate);
-        verifyNoInteractions(subscriptions);
     }
 
     private static Stream<Arguments> existingStatusErrors() {

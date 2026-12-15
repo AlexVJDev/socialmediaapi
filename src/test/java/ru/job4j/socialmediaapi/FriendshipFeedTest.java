@@ -24,15 +24,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * End-to-end process of two modules: an accepted friendship ({@code friendships}) creates mutual
- * subscriptions, so each friend sees the posts of the other in the feed ({@code posts}).
+ * End-to-end process of two modules: an accepted friendship ({@code friendships}) creates the back
+ * subscription, so the recipient sees the posts of the sender in the feed ({@code posts}).
  * Lives in the root package because it uses both modules; posts are created and feeds are read
  * through the {@code posts} ports, so the test checks the friendship → subscriptions → feed chain only.
  * The same chain over REST (subscribe → post → feed) is {@code PostFeedScenarioTest}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@DisplayName("Дружба и лента: после принятия заявки оба друга видят посты друг друга")
+@DisplayName("Дружба и лента: после принятия заявки получатель видит посты отправителя")
 class FriendshipFeedTest extends PostgreSqlIntegrationTest {
 
     /** Base URL of the friendship offer endpoints. */
@@ -54,15 +54,15 @@ class FriendshipFeedTest extends PostgreSqlIntegrationTest {
     private FeedRepository feedRepository;
 
     @Test
-    @DisplayName("До принятия пост Бориса только у Алисы (подписка с заявки); после accept — посты друг друга у обоих")
-    void whenOfferAcceptedThenFriendsSeePostsOfEachOther() throws Exception {
+    @DisplayName("До принятия ленты пусты; после accept Борис видит пост Алисы, у Алисы лента пуста")
+    void whenOfferAcceptedThenRecipientSeesSenderPosts() throws Exception {
         var aliceId = UUID.randomUUID();
         var borisId = UUID.randomUUID();
         var alicePost = publish(aliceId, 0);
-        var borisPost = publish(borisId, 1);
+        publish(borisId, 1);
         var offerId = createOffer(aliceId, borisId);
 
-        assertThat(feedIds(aliceId)).containsExactly(borisPost);
+        assertThat(feedIds(aliceId)).isEmpty();
         assertThat(feedIds(borisId)).isEmpty();
 
         mockMvc.perform(post(OFFERS + "/accept")
@@ -71,17 +71,17 @@ class FriendshipFeedTest extends PostgreSqlIntegrationTest {
                         .content("{\"offerId\":\"%s\"}".formatted(offerId)))
                 .andExpect(status().isOk());
 
-        assertThat(feedIds(aliceId)).containsExactly(borisPost);
+        assertThat(feedIds(aliceId)).isEmpty();
         assertThat(feedIds(borisId)).containsExactly(alicePost);
     }
 
     @Test
-    @DisplayName("После reject лента не меняется: отправитель видит посты получателя, получатель — нет")
-    void whenOfferRejectedThenOnlySenderSeesPosts() throws Exception {
+    @DisplayName("После reject ленты пусты: подписок между пользователями нет")
+    void whenOfferRejectedThenFeedsEmpty() throws Exception {
         var aliceId = UUID.randomUUID();
         var borisId = UUID.randomUUID();
         publish(aliceId, 0);
-        var borisPost = publish(borisId, 1);
+        publish(borisId, 1);
         var offerId = createOffer(aliceId, borisId);
 
         mockMvc.perform(post(OFFERS + "/reject")
@@ -90,7 +90,7 @@ class FriendshipFeedTest extends PostgreSqlIntegrationTest {
                         .content("{\"offerId\":\"%s\"}".formatted(offerId)))
                 .andExpect(status().isOk());
 
-        assertThat(feedIds(aliceId)).containsExactly(borisPost);
+        assertThat(feedIds(aliceId)).isEmpty();
         assertThat(feedIds(borisId)).isEmpty();
     }
 

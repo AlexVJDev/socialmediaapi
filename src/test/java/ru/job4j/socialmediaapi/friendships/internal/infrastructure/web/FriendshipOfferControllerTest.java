@@ -123,7 +123,7 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    @DisplayName("Новая заявка: 201, PENDING, создаются заявка и подписка инициатора на получателя")
+    @DisplayName("Новая заявка: 201, PENDING, создаётся заявка")
     void whenNewOfferThenCreated() throws Exception {
         var fromUserId = UUID.randomUUID();
         var toUserId = UUID.randomUUID();
@@ -142,7 +142,6 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         assertThat(stored.getStatus()).isEqualTo(FriendshipOfferStatus.PENDING);
         assertThat(OffsetDateTime.parse(JsonPath.read(json, "$.createdAt")).toInstant())
                 .isEqualTo(stored.getCreatedAt());
-        assertThat(subscriptions(fromUserId, toUserId)).isOne();
     }
 
     @Test
@@ -157,7 +156,6 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
 
         assertThat(offersFrom(fromUserId)).isOne();
         assertThat(offers.findById(offerId).orElseThrow()).usingRecursiveComparison().isEqualTo(created);
-        assertThat(subscriptions(fromUserId, toUserId)).isOne();
     }
 
     @Test
@@ -173,7 +171,6 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         assertThat(offersFrom(aliceId)).isOne();
         assertThat(offersFrom(borisId)).isZero();
         assertThat(offerStatus(aliceId, borisId)).isEqualTo("PENDING");
-        assertThat(subscriptions(aliceId, borisId)).isOne();
         assertThat(subscriptions(borisId, aliceId)).isZero();
     }
 
@@ -219,12 +216,12 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
 
         assertThat(offersFrom(fromUserId)).isOne();
         assertThat(offerStatus(fromUserId, toUserId)).isEqualTo(offerStatus);
-        assertThat(subscriptions(fromUserId, toUserId)).isOne();
     }
 
     @Test
-    @DisplayName("accept PENDING получателем: 200, ACCEPTED, дружба в каноническом порядке и взаимные подписки")
-    void whenAcceptPendingThenOkFriendshipAndMutualSubscriptions() throws Exception {
+    @DisplayName("accept PENDING получателем: 200, ACCEPTED, дружба в каноническом порядке "
+            + "и подписка получателя на отправителя")
+    void whenAcceptPendingThenOkFriendshipAndBackSubscription() throws Exception {
         var aliceId = UUID.randomUUID();
         var borisId = UUID.randomUUID();
         var offerId = createOffer(aliceId, borisId);
@@ -246,12 +243,11 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
                 WHERE friendship_offer_id = ? AND status = 'ACTIVE' AND first_user_id < second_user_id
                   AND ((first_user_id = ? AND second_user_id = ?) OR (first_user_id = ? AND second_user_id = ?))
                 """, offerId, aliceId, borisId, borisId, aliceId)).isOne();
-        assertThat(subscriptions(aliceId, borisId)).isOne();
         assertThat(subscriptions(borisId, aliceId)).isOne();
     }
 
     @Test
-    @DisplayName("reject PENDING получателем: 200, REJECTED; дружбы нет, подписка отправителя осталась, обратной нет")
+    @DisplayName("reject PENDING получателем: 200, REJECTED; дружбы нет, подписки получателя на отправителя нет")
     void whenRejectPendingThenOkAndNoFriendship() throws Exception {
         var aliceId = UUID.randomUUID();
         var borisId = UUID.randomUUID();
@@ -266,7 +262,6 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
 
         assertThat(offerStatus(aliceId, borisId)).isEqualTo("REJECTED");
         assertThat(friendshipsOf(offerId)).isZero();
-        assertThat(subscriptions(aliceId, borisId)).isOne();
         assertThat(subscriptions(borisId, aliceId)).isZero();
     }
 
@@ -316,7 +311,6 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
 
         assertThat(offerStatus(aliceId, borisId)).isEqualTo(offerStatus);
         assertThat(friendshipsOf(offerId)).isEqualTo(friendships);
-        assertThat(subscriptions(aliceId, borisId)).isOne();
         assertThat(subscriptions(borisId, aliceId)).isEqualTo(friendships);
     }
 
