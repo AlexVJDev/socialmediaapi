@@ -120,7 +120,7 @@ change, the data in your local database. On the first run Docker downloads the
 ## How tests get the database
 
 Every test that needs the database extends
-`src/test/java/ru/job4j/socialmediaapi/support/PostgreSqlIntegrationTest.java`:
+`src/test/java/uz/job4j/socialmediaapi/support/PostgreSqlIntegrationTest.java`:
 
 ```java
 public abstract class PostgreSqlIntegrationTest {

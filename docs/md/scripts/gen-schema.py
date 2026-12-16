@@ -8,7 +8,7 @@
     python3 -I docs/md/scripts/gen-schema.py <путь к пакету модуля> --classes  # + каждый класс отдельно (для анализа)
 
 Пример:
-    python3 -I docs/md/scripts/gen-schema.py src/main/java/ru/job4j/socialmediaapi/friendships
+    python3 -I docs/md/scripts/gen-schema.py src/main/java/uz/job4j/socialmediaapi/friendships
 """
 import os, re, sys
 root = sys.argv[1]

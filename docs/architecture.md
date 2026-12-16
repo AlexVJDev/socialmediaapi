@@ -1,6 +1,6 @@
 # Архитектура
 
-Базовый пакет: `ru.job4j.socialmediaapi` (главный класс `SocialMediaApiApplication`).
+Базовый пакет: `uz.job4j.socialmediaapi` (главный класс `SocialMediaApiApplication`).
 Приложение — модульный монолит на Spring Modulith; модуль — прямой подпакет базового
 пакета с `@ApplicationModule` в `package-info.java`
 (`spring.modulith.detection-strategy: explicitly-annotated` в `application.yml`).
@@ -167,7 +167,7 @@ HTTP-ответы на ошибки модуля — в его `infrastructure.w
 
 ## Типовая структура файлов и пакетов
 
-Ниже показаны используемые пакеты внутри `src/main/java/ru/job4j/socialmediaapi/<module>`.
+Ниже показаны используемые пакеты внутри `src/main/java/uz/job4j/socialmediaapi/<module>`.
 Это ориентир для размещения файлов, а не обязательный шаблон: создаются только нужные
 части. Имена с `*` обозначают примеры назначения файлов.
 
@@ -249,7 +249,7 @@ MapStruct-мапперы лежат в `mapper/` своего слоя или а
 
 ## Архитектурные тесты
 
-Тест: `src/test/java/ru/job4j/socialmediaapi/architecture/ApplicationModulesTest.java`.
+Тест: `src/test/java/uz/job4j/socialmediaapi/architecture/ApplicationModulesTest.java`.
 
 | Правило теста | Формулировка |
 | --- | --- |

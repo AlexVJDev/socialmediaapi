@@ -1,0 +1,29 @@
+package uz.job4j.socialmediaapi.subscriptions.internal.application.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import uz.job4j.socialmediaapi.subscriptions.api.Subscriptions;
+import uz.job4j.socialmediaapi.subscriptions.internal.application.port.SubscriptionRepository;
+import uz.job4j.socialmediaapi.subscriptions.internal.application.port.model.CreateSubscriptionRequest;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Implementation of the module API {@link Subscriptions} over {@link SubscriptionRepository}.
+ * Has no own transaction: each operation is one SQL statement and joins the caller's transaction.
+ */
+@Service
+@RequiredArgsConstructor
+public class SubscriptionsService implements Subscriptions {
+
+    /** Stores subscriptions. */
+    private final SubscriptionRepository subscriptionRepository;
+
+    @Override
+    public boolean subscribeIfAbsent(UUID followerId, UUID followedId, Instant createdAt) {
+        return subscriptionRepository.createSubscriptionIfAbsent(
+                new CreateSubscriptionRequest(UUID.randomUUID(), followerId, followedId, createdAt)
+        ).isPresent();
+    }
+}
