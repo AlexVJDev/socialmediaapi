@@ -5,15 +5,18 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.ReportingPolicy;
 import org.mapstruct.ValueMapping;
+import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferAcceptCommand;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateCommand;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateResult;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferPageResult;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferResult;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferGetCommand;
+import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferRejectCommand;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOffersGetCommand;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendshipOfferDirection;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest;
+import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.DecideFriendshipOfferWebRequest;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferDirectionWebRequest;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferStatusWebRequest;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.CreateFriendshipOfferWebResponse;
@@ -57,6 +60,24 @@ public interface FriendshipOfferWebMapper {
 
     @Mapping(target = "offerId", source = "offerId")
     FriendshipOfferGetCommand toGetCommand(UUID offerId);
+
+    /**
+     * @param actorId текущий пользователь из {@code CurrentUserProvider}: принимает заявку
+     * @param request заявка
+     * @return команда сценария принятия
+     */
+    @Mapping(target = "offerId", source = "request.offerId")
+    @Mapping(target = "actorId", source = "actorId")
+    FriendshipOfferAcceptCommand toAcceptCommand(UUID actorId, DecideFriendshipOfferWebRequest request);
+
+    /**
+     * @param actorId текущий пользователь из {@code CurrentUserProvider}: отклоняет заявку
+     * @param request заявка
+     * @return команда сценария отклонения
+     */
+    @Mapping(target = "offerId", source = "request.offerId")
+    @Mapping(target = "actorId", source = "actorId")
+    FriendshipOfferRejectCommand toRejectCommand(UUID actorId, DecideFriendshipOfferWebRequest request);
 
     /**
      * @param userId         текущий пользователь из {@code CurrentUserProvider}

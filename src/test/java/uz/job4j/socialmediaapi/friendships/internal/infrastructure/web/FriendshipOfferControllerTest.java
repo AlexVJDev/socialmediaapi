@@ -11,7 +11,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateCommand;
+import uz.job4j.socialmediaapi.friendships.internal.application.usecase.FriendshipOfferCreate;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
+import uz.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipJpaRepository;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipOfferJpaRepository;
 import uz.job4j.socialmediaapi.subscriptions.internal.infrastructure.persistence.jpa.SubscriptionJpaRepository;
 import uz.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
@@ -31,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@DisplayName("POST /api/v1/friendship-offer/create: ответы и ошибки по friendship_transitions.puml")
+@DisplayName("POST /api/v1/friendship-offer/create, /accept, /reject: ответы и ошибки по friendship_transitions.puml")
 class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
 
     /** Базовый URL операций с заявками в друзья. */
@@ -42,6 +45,12 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
 
     /** URL создания заявки. */
     private static final String CREATE = BASE + "/create";
+
+    /** URL принятия заявки. */
+    private static final String ACCEPT = BASE + "/accept";
+
+    /** URL отклонения заявки. */
+    private static final String REJECT = BASE + "/reject";
 
     /** MockMvc: вызовы API без запущенного сервера. */
     @Autowired
@@ -54,6 +63,14 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
     /** Подписки (JPA-репозиторий модуля subscriptions) — для проверки данных. */
     @Autowired
     private SubscriptionJpaRepository subscriptionRepository;
+
+    /** Дружбы (JPA-репозиторий) — для проверки данных. */
+    @Autowired
+    private FriendshipJpaRepository friendshipRepository;
+
+    /** Создаёт заявку для решений через сервис, как в задании урока. */
+    @Autowired
+    private FriendshipOfferCreate friendshipOfferCreate;
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
@@ -181,7 +198,7 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         var aliceId = UUID.randomUUID();
         var borisId = UUID.randomUUID();
         create(aliceId, body(borisId)).andExpect(status().isCreated());
-        decide(aliceId, borisId, offerStatus);
+        decideInDb(aliceId, borisId, offerStatus);
 
         expectError(create(borisId, body(aliceId)), 409, code);
 
@@ -200,7 +217,7 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         var fromUserId = UUID.randomUUID();
         var toUserId = UUID.randomUUID();
         create(fromUserId, body(toUserId)).andExpect(status().isCreated());
-        decide(fromUserId, toUserId, offerStatus);
+        decideInDb(fromUserId, toUserId, offerStatus);
 
         expectError(create(fromUserId, body(toUserId)), 409, code)
                 .andExpect(jsonPath("$.instance").value(CREATE));
@@ -208,6 +225,77 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         assertThat(offersFrom(fromUserId)).isOne();
         assertThat(offerStatus(fromUserId, toUserId)).isEqualTo(offerStatus);
         assertThat(subscriptions(fromUserId, toUserId)).isOne();
+    }
+
+    @Test
+    @DisplayName("reject получателем: 204; статус REJECTED, дружбы нет, исходная подписка отправителя на месте")
+    void whenRecipientRejectsThenNoContentAndOfferRejected() throws Exception {
+        var sender = UUID.randomUUID();
+        var recipient = UUID.randomUUID();
+        var offerId = friendshipOfferCreate.create(new FriendshipOfferCreateCommand(sender, recipient)).id();
+        var subscriptionId = subscriptionRepository.findByFollowerIdAndFollowedId(sender, recipient)
+                .orElseThrow().getId();
+
+        decide(REJECT, recipient, offerId)
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(offers.findById(offerId).orElseThrow().getStatus()).isEqualTo(FriendshipOfferStatus.REJECTED);
+        assertThat(friendshipRepository.countByFriendshipOfferId(offerId)).isZero();
+        assertThat(subscriptionRepository.findByFollowerIdAndFollowedId(sender, recipient))
+                .hasValueSatisfying(subscription -> assertThat(subscription.getId()).isEqualTo(subscriptionId));
+        assertThat(subscriptions(recipient, sender)).isZero();
+    }
+
+    @Test
+    @DisplayName("accept получателем: 204; статус ACCEPTED, одна дружба, подписки в обе стороны")
+    void whenRecipientAcceptsThenNoContentAndFriendship() throws Exception {
+        var sender = UUID.randomUUID();
+        var recipient = UUID.randomUUID();
+        var offerId = friendshipOfferCreate.create(new FriendshipOfferCreateCommand(sender, recipient)).id();
+
+        decide(ACCEPT, recipient, offerId)
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(offers.findById(offerId).orElseThrow().getStatus()).isEqualTo(FriendshipOfferStatus.ACCEPTED);
+        assertThat(friendshipRepository.countByFriendshipOfferId(offerId)).isOne();
+        assertThat(subscriptions(sender, recipient)).isOne();
+        assertThat(subscriptions(recipient, sender)).isOne();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "accept отправителем         | NONE   | ACCEPT | SENDER    | 403 | ACCESS_DENIED",
+            "reject посторонним          | NONE   | REJECT | STRANGER  | 403 | ACCESS_DENIED",
+            "accept несуществующей       | NONE   | ACCEPT | NO_OFFER  | 404 | FRIENDSHIP_OFFER_NOT_FOUND",
+            "accept после accept         | ACCEPT | ACCEPT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_ACCEPTED",
+            "reject после accept         | ACCEPT | REJECT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_ACCEPTED",
+            "reject после reject         | REJECT | REJECT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_REJECTED"
+    })
+    @DisplayName("Решение отклонено: 403 / 404 / 409 с кодом и instance, статус заявки не меняется")
+    void whenDecisionRefusedThenError(String situation, String before, String action, String actor,
+                                      int httpStatus, String code) throws Exception {
+        var sender = UUID.randomUUID();
+        var recipient = UUID.randomUUID();
+        var offerId = friendshipOfferCreate.create(new FriendshipOfferCreateCommand(sender, recipient)).id();
+        if (!"NONE".equals(before)) {
+            decide(path(before), recipient, offerId).andExpect(status().isNoContent());
+        }
+        var expected = offers.findById(offerId).orElseThrow().getStatus();
+        var actorId = switch (actor) {
+            case "SENDER" -> sender;
+            case "RECIPIENT", "NO_OFFER" -> recipient;
+            default -> UUID.randomUUID();
+        };
+        var target = "NO_OFFER".equals(actor) ? UUID.randomUUID() : offerId;
+
+        expectError(decide(path(action), actorId, target), httpStatus, code)
+                .andExpect(jsonPath("$.instance").value(path(action)));
+
+        assertThat(offers.findById(offerId).orElseThrow().getStatus()).isEqualTo(expected);
+        assertThat(friendshipRepository.countByFriendshipOfferId(offerId))
+                .isEqualTo("ACCEPT".equals(before) ? 1 : 0);
     }
 
     private UUID createOffer(UUID fromUserId, UUID toUserId) throws Exception {
@@ -222,6 +310,17 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
                 .header(USER_HEADER, fromUserId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
+    }
+
+    private ResultActions decide(String path, UUID actorId, UUID offerId) throws Exception {
+        return mockMvc.perform(post(path)
+                .header(USER_HEADER, actorId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"offerId\":\"%s\"}".formatted(offerId)));
+    }
+
+    private static String path(String action) {
+        return "ACCEPT".equals(action) ? ACCEPT : REJECT;
     }
 
     private static ResultActions expectError(ResultActions actions, int status, String code) throws Exception {
@@ -243,7 +342,7 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
      * @param toUserId   получатель заявки
      * @param status     новый статус ({@code ACCEPTED} или {@code REJECTED})
      */
-    private void decide(UUID fromUserId, UUID toUserId, String status) {
+    private void decideInDb(UUID fromUserId, UUID toUserId, String status) {
         var offerId = offers.findByFromUserIdAndToUserId(fromUserId, toUserId).orElseThrow().getId();
         offers.updateStatusIfPending(offerId, toUserId, FriendshipOfferStatus.valueOf(status), Instant.now());
     }

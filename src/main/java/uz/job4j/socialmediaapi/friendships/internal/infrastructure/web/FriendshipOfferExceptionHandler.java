@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import uz.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import uz.job4j.socialmediaapi.shared.web.ApiProblems;
+import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import uz.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipOfferAlreadyExistsException;
 import uz.job4j.socialmediaapi.friendships.internal.application.exception.IncompleteFriendshipOfferCursorException;
@@ -42,6 +43,9 @@ public class FriendshipOfferExceptionHandler {
 
     /** {@code detail} ответа FRIENDSHIP_OFFER_ALREADY_PENDING. */
     private static final String ALREADY_PENDING = "Предложение дружбы уже отправлено";
+
+    /** {@code detail} ошибки ACCESS_DENIED. */
+    private static final String ACCESS_DENIED = "Решение по заявке может принять только её получатель";
 
     /** {@code detail} ошибки FRIENDSHIP_OFFER_NOT_FOUND. */
     private static final String NOT_FOUND = "Предложение дружбы не найдено";
@@ -109,7 +113,17 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * Чтение несуществующей заявки.
+     * Решение по заявке (принять или отклонить) принимает не её получатель.
+     *
+     * @return {@code 403} с телом ошибки ACCESS_DENIED
+     */
+    @ExceptionHandler(FriendshipOfferActorMismatchException.class)
+    public ProblemDetail handleActorMismatch() {
+        return ApiProblems.problem(HttpStatus.FORBIDDEN, ACCESS_DENIED, ApiErrorCode.ACCESS_DENIED);
+    }
+
+    /**
+     * Чтение несуществующей заявки или решение по ней.
      *
      * @return {@code 404} с телом ошибки FRIENDSHIP_OFFER_NOT_FOUND
      */
@@ -119,7 +133,7 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * Заявка пары уже принята: повторная или встречная заявка.
+     * Заявка уже принята: повторная или встречная заявка, решение по принятой заявке.
      *
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_ACCEPTED
      */
@@ -130,7 +144,7 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * Заявка пары уже отклонена: повторная или встречная заявка.
+     * Заявка уже отклонена: повторная или встречная заявка, решение по отклонённой заявке.
      *
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_REJECTED
      */

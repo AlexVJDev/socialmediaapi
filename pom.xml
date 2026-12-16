@@ -46,7 +46,7 @@
 		<!-- OpenAPI generation of module friendships (see openapi-generator-maven-plugin) -->
 		<openapi.friendships.spec>${project.basedir}/docs/api/modules/friendships.yaml</openapi.friendships.spec>
 		<openapi.friendships.package>uz.job4j.socialmediaapi.friendships.internal.infrastructure.web</openapi.friendships.package>
-		<openapi.friendships.requests>CreateFriendshipOfferWebRequest,friendship-offer-direction,friendship-offer-status</openapi.friendships.requests>
+		<openapi.friendships.requests>CreateFriendshipOfferWebRequest,friendship-offer-decision,friendship-offer-direction,friendship-offer-status</openapi.friendships.requests>
 		<openapi.friendships.responses>CreateFriendshipOfferWebResponse,friendship-offer,friendship-offer-page,friendship-offer-cursor,friend,friend-page,friend-cursor</openapi.friendships.responses>
 		<openapi.friendships.inline-names>
 			createFriendshipOffer_request=CreateFriendshipOfferWebRequest,
@@ -58,6 +58,7 @@
 			friendship-offer=FriendshipOfferWebResponse,
 			friendship-offer-page=FriendshipOfferPageWebResponse,
 			friendship-offer-cursor=FriendshipOfferCursorWebResponse,
+			friendship-offer-decision=DecideFriendshipOfferWebRequest,
 			friendship-offer-direction=FriendshipOfferDirectionWebRequest,
 			friendship-offer-status=FriendshipOfferStatusWebRequest,
 			friend=FriendWebResponse,
@@ -79,6 +80,7 @@
 			FriendWebResponse=uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendWebResponse,
 			FriendPageWebResponse=uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendPageWebResponse,
 			FriendCursorWebResponse=uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendCursorWebResponse,
+			DecideFriendshipOfferWebRequest=uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.DecideFriendshipOfferWebRequest,
 			FriendshipOfferDirectionWebRequest=uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferDirectionWebRequest,
 			FriendshipOfferStatusWebRequest=uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferStatusWebRequest
 		</openapi.friendships.imports>

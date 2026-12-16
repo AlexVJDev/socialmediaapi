@@ -1,0 +1,10 @@
+type: object
+description: Решение по заявке в друзья (принять или отклонить); действует текущий пользователь (X-User-Id).
+required:
+  - offerId
+properties:
+  offerId:
+    type: string
+    format: uuid
+    description: Идентификатор заявки; его возвращает создание заявки (`id`).
+    example: 0f000000-0000-4000-8000-000000000001

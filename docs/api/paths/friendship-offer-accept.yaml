@@ -1,0 +1,95 @@
+post:
+  tags:
+    - FriendshipOffer
+  summary: Принять предложение дружбы
+  operationId: acceptFriendshipOffer
+  security:
+    - userIdHeader: []
+  description: >-
+    Действующий пользователь — текущий (заголовок X-User-Id); принять заявку может только её получатель.
+    Статус меняется одним условным UPDATE (заявка ещё 'PENDING' и действует получатель):
+    из одновременных решений по одной заявке успешно ровно одно, второе получает 409.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../schemas/friendship-offer-decision.yaml'
+  responses:
+    '204':
+      description: >-
+        Предложение дружбы принято. В одной транзакции: статус 'ACCEPTED', одна дружба пары
+        и подписки в обе стороны (существующая подписка отправителя на получателя сохраняется)
+    '400':
+      description: >-
+        Некорректный запрос: отсутствует `offerId` ('VALIDATION_ERROR' с `violations`)
+        или он не является UUID ('VALIDATION_ERROR' без `violations`);
+        тело не JSON или отсутствует ('MALFORMED_JSON').
+        Невалидное тело без X-User-Id — тоже `400`: тело проверяется раньше заголовка
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          examples:
+            validationError:
+              value:
+                status: 400
+                detail: Некорректное тело или параметры запроса
+                instance: /api/v1/friendship-offer/accept
+                code: VALIDATION_ERROR
+                violations:
+                  - field: offerId
+                    message: Поле обязательно
+            malformedJson:
+              value:
+                status: 400
+                detail: Не удалось прочитать JSON запроса.
+                instance: /api/v1/friendship-offer/accept
+                code: MALFORMED_JSON
+    '401':
+      $ref: '../responses/unauthorized.yaml'
+    '403':
+      description: Решение по заявке может принять только её получатель (X-User-Id не равен `toUserId`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          example:
+            status: 403
+            detail: Решение по заявке может принять только её получатель
+            instance: /api/v1/friendship-offer/accept
+            code: ACCESS_DENIED
+    '404':
+      description: Заявки с таким `offerId` нет
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          example:
+            status: 404
+            detail: Предложение дружбы не найдено
+            instance: /api/v1/friendship-offer/accept
+            code: FRIENDSHIP_OFFER_NOT_FOUND
+    '409':
+      description: >-
+        По заявке уже принято решение: её статус 'ACCEPTED' или 'REJECTED', в том числе при повторном запросе.
+        Данные не меняются
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          examples:
+            accepted:
+              value:
+                status: 409
+                detail: Предложение дружбы уже принято
+                instance: /api/v1/friendship-offer/accept
+                code: FRIENDSHIP_OFFER_ALREADY_ACCEPTED
+            rejected:
+              value:
+                status: 409
+                detail: Предложение дружбы уже отклонено
+                instance: /api/v1/friendship-offer/accept
+                code: FRIENDSHIP_OFFER_ALREADY_REJECTED
+    '500':
+      $ref: '../responses/internal-error.yaml'

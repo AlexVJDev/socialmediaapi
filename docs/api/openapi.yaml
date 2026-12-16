@@ -12,6 +12,10 @@ paths:
     $ref: './paths/friendship-offer-get.yaml'
   /api/v1/friendship-offer/create:
     $ref: './paths/friendship-offer-create.yaml'
+  /api/v1/friendship-offer/accept:
+    $ref: './paths/friendship-offer-accept.yaml'
+  /api/v1/friendship-offer/reject:
+    $ref: './paths/friendship-offer-reject.yaml'
   /api/v1/friendships:
     $ref: './paths/friends-get.yaml'
   /api/v1/subscribes/followers:
