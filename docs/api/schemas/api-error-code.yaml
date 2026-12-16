@@ -16,6 +16,7 @@ description: >-
   | 409 | FRIENDSHIP_OFFER_ALREADY_REJECTED | Заявка пары уже отклонена |
   | 409 | FRIENDSHIP_OFFER_ALREADY_EXISTS | Заявка пары есть, но её статус не удалось прочитать |
   | 404 | POST_NOT_FOUND | Поста нет или он удалён |
+  | 409 | SELF_SUBSCRIPTION | Пользователь подписывается на самого себя |
 enum:
   - VALIDATION_ERROR
   - MALFORMED_JSON
@@ -29,4 +30,5 @@ enum:
   - FRIENDSHIP_OFFER_ALREADY_REJECTED
   - FRIENDSHIP_OFFER_ALREADY_EXISTS
   - POST_NOT_FOUND
+  - SELF_SUBSCRIPTION
 example: VALIDATION_ERROR

@@ -24,6 +24,8 @@ paths:
     $ref: './paths/followers-get.yaml'
   /api/v1/subscribes:
     $ref: './paths/subscribes.yaml'
+  /api/v1/subscribes/{followedUserId}:
+    $ref: './paths/subscribe-by-user.yaml'
   /api/v1/posts:
     $ref: './paths/post-create.yaml'
   /api/v1/posts/{postId}:

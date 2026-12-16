@@ -1,0 +1,78 @@
+parameters:
+  - name: followedUserId
+    in: path
+    required: true
+    description: Пользователь, на которого подписывается или от которого отписывается текущий пользователь
+    schema:
+      type: string
+      format: uuid
+    example: 5e2a7d40-91c3-4b8f-a6e2-7c0d3f9b1e22
+put:
+  tags:
+    - Subscription
+  summary: Подписать текущего пользователя на пользователя
+  operationId: subscribe
+  security:
+    - userIdHeader: []
+  description: >-
+    Подписчик — текущий пользователь (заголовок X-User-Id). Обеспечивает существование подписки
+    X-User-Id → `followedUserId`: вставка атомарна (`ON CONFLICT DO NOTHING`), повтор — тоже `204` без новых записей.
+    Дружба и заявки не меняются.
+  responses:
+    '204':
+      description: Подписка есть (создана сейчас или уже была)
+    '400':
+      description: Идентификатор пользователя не является UUID
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          example:
+            status: 400
+            detail: Некорректное тело или параметры запроса
+            instance: /api/v1/subscribes/abc
+            code: VALIDATION_ERROR
+    '401':
+      $ref: '../responses/unauthorized.yaml'
+    '409':
+      description: Подписка на самого себя (`followedUserId` равен X-User-Id); ничего не записывается
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          example:
+            status: 409
+            detail: Нельзя подписаться на самого себя
+            instance: /api/v1/subscribes/0b6f3c9e-6a1d-4c2e-9f5a-2d7b8e1c4a01
+            code: SELF_SUBSCRIPTION
+    '500':
+      $ref: '../responses/internal-error.yaml'
+delete:
+  tags:
+    - Subscription
+  summary: Отписать текущего пользователя от пользователя
+  operationId: unsubscribe
+  security:
+    - userIdHeader: []
+  description: >-
+    Подписчик — текущий пользователь (заголовок X-User-Id). Обеспечивает отсутствие подписки
+    X-User-Id → `followedUserId`: удаляется только она, обратная подписка, дружба и заявки не меняются.
+    Подписки нет (повтор, `followedUserId` равен X-User-Id) — тоже `204`.
+  responses:
+    '204':
+      description: Подписки нет (удалена сейчас или её не было)
+    '400':
+      description: Идентификатор пользователя не является UUID
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          example:
+            status: 400
+            detail: Некорректное тело или параметры запроса
+            instance: /api/v1/subscribes/abc
+            code: VALIDATION_ERROR
+    '401':
+      $ref: '../responses/unauthorized.yaml'
+    '500':
+      $ref: '../responses/internal-error.yaml'

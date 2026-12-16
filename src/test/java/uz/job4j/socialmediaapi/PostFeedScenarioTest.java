@@ -9,27 +9,28 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import uz.job4j.socialmediaapi.shared.security.HeaderCurrentUserProvider;
-import uz.job4j.socialmediaapi.subscriptions.api.Subscriptions;
 import uz.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
-import java.time.Instant;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Сквозной сценарий двух модулей: подписка через api модуля {@code subscriptions} → пост автора
- * ({@code posts}, REST) → лента подписчика (REST).
+ * Сквозной сценарий двух модулей через REST: подписка ({@code subscriptions}) → пост автора
+ * ({@code posts}) → лента подписчика → отписка → лента без поста автора.
  * Текущий пользователь передаётся заголовком {@code X-User-Id}. Лежит в корневом пакете,
  * так как затрагивает оба модуля; id пользователей новые в каждом запуске — контейнер общий.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@DisplayName("Пост и лента через REST: пост автора виден подписчику")
+@DisplayName("Пост и лента через REST: пост автора виден подписчику, пока он подписан")
 class PostFeedScenarioTest extends PostgreSqlIntegrationTest {
 
     /** Заголовок текущего пользователя. */
@@ -39,16 +40,13 @@ class PostFeedScenarioTest extends PostgreSqlIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    /** Подписки (api модуля subscriptions): HTTP подписки появится в уроке «Подписка и отписка». */
-    @Autowired
-    private Subscriptions subscriptions;
-
     @Test
-    @DisplayName("Алиса подписана на Бориса: пост Бориса виден в её ленте")
-    void whenSubscribedThenFeedShowsPost() throws Exception {
+    @DisplayName("Алиса подписана на Бориса: пост Бориса виден в её ленте; после отписки — не виден")
+    void whenSubscribedThenFeedShowsPostAndAfterUnsubscribeNot() throws Exception {
         var alice = UUID.randomUUID();
         var boris = UUID.randomUUID();
-        subscriptions.subscribeIfAbsent(alice, boris, Instant.now());
+        mockMvc.perform(put("/api/v1/subscribes/{followedUserId}", boris).header(USER, alice))
+                .andExpect(status().isNoContent());
 
         var created = mockMvc.perform(post("/api/v1/posts").header(USER, boris)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -60,5 +58,12 @@ class PostFeedScenarioTest extends PostgreSqlIntegrationTest {
         mockMvc.perform(get("/api/v1/feed").header(USER, alice))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.posts[*].id").value(hasItem(postId)));
+
+        mockMvc.perform(delete("/api/v1/subscribes/{followedUserId}", boris).header(USER, alice))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/feed").header(USER, alice))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.posts[*].id").value(not(hasItem(postId))));
     }
 }

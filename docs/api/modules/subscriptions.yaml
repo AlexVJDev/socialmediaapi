@@ -9,6 +9,8 @@ paths:
     $ref: '../paths/followers-get.yaml'
   /api/v1/subscribes:
     $ref: '../paths/subscribes.yaml'
+  /api/v1/subscribes/{followedUserId}:
+    $ref: '../paths/subscribe-by-user.yaml'
 components:
   securitySchemes:
     userIdHeader:

@@ -4,6 +4,8 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 import uz.job4j.socialmediaapi.subscriptions.internal.application.model.FollowersGetCommand;
+import uz.job4j.socialmediaapi.subscriptions.internal.application.model.SubscriptionCreateCommand;
+import uz.job4j.socialmediaapi.subscriptions.internal.application.model.SubscriptionDeleteCommand;
 import uz.job4j.socialmediaapi.subscriptions.internal.application.model.SubscriptionsGetCommand;
 import uz.job4j.socialmediaapi.subscriptions.internal.application.model.SubscriptionResult;
 import uz.job4j.socialmediaapi.subscriptions.internal.infrastructure.web.response.FollowerWebResponse;
@@ -35,6 +37,22 @@ public interface SubscriptionWebMapper {
 
     @Mapping(target = "userId", source = "userId")
     FollowersGetCommand toFollowersCommand(UUID userId);
+
+    /**
+     * @param followerId     текущий пользователь
+     * @param followedUserId пользователь из пути запроса
+     * @return команда подписки
+     */
+    @Mapping(target = "followedId", source = "followedUserId")
+    SubscriptionCreateCommand toCreateCommand(UUID followerId, UUID followedUserId);
+
+    /**
+     * @param followerId     текущий пользователь
+     * @param followedUserId пользователь из пути запроса
+     * @return команда отписки
+     */
+    @Mapping(target = "followedId", source = "followedUserId")
+    SubscriptionDeleteCommand toDeleteCommand(UUID followerId, UUID followedUserId);
 
     @Mapping(target = "userId", source = "followedId")
     SubscriptionWebResponse toSubscriptionResponse(SubscriptionResult result);
