@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Подписка, которую возвращают сценарии чтения и сценарий подписки ({@code Subscribe}).
+ * Подписка, которую возвращают сценарии чтения подписок и подписчиков.
  *
  * @param id         subscription id
  * @param followerId user who is subscribed

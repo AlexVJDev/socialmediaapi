@@ -3,7 +3,7 @@ package ru.job4j.socialmediaapi.posts.internal.infrastructure.web;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
-import ru.job4j.socialmediaapi.posts.internal.application.usecase.GetFeed;
+import ru.job4j.socialmediaapi.posts.internal.application.usecase.FeedGet;
 import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.mapper.PostWebMapper;
 import ru.job4j.socialmediaapi.shared.security.CurrentUserProvider;
 
@@ -23,7 +23,7 @@ import java.util.UUID;
 public class FeedController implements FeedApi {
 
     /** Use case that reads a page of the feed. */
-    private final GetFeed getFeed;
+    private final FeedGet getFeed;
 
     /** Текущий пользователь — читатель ленты. */
     private final CurrentUserProvider currentUser;

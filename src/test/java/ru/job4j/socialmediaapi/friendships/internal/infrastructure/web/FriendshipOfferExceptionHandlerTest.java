@@ -33,7 +33,7 @@ class FriendshipOfferExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("FriendshipRequestNotFoundException даёт 404 FRIENDSHIP_OFFER_NOT_FOUND")
+    @DisplayName("FriendshipOfferNotFoundException даёт 404 FRIENDSHIP_OFFER_NOT_FOUND")
     void whenOfferNotFoundThenNotFound() {
         expectProblem(handler.handleNotFound(), 404, "Предложение дружбы не найдено", "FRIENDSHIP_OFFER_NOT_FOUND");
     }

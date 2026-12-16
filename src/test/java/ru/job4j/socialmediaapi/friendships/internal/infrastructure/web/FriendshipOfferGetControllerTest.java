@@ -58,7 +58,7 @@ class FriendshipOfferGetControllerTest extends PostgreSqlIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("Заявка по id: 200, все поля; после accept — ACCEPTED и updatedAt = acceptedAt")
+    @DisplayName("Заявка по id: 200, все поля")
     void whenGetOfferThenOkWithAllFields() throws Exception {
         var fromUserId = UUID.randomUUID();
         var toUserId = UUID.randomUUID();
@@ -72,18 +72,6 @@ class FriendshipOfferGetControllerTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.updatedAt").isNotEmpty());
-
-        var accepted = mockMvc.perform(post(BASE + "/accept")
-                        .header(USER_HEADER, toUserId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"offerId\":\"%s\"}".formatted(offerId)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        mockMvc.perform(get(BASE + "/" + offerId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACCEPTED"))
-                .andExpect(jsonPath("$.updatedAt").value((String) JsonPath.read(accepted, "$.acceptedAt")));
     }
 
     @Test
@@ -129,30 +117,6 @@ class FriendshipOfferGetControllerTest extends PostgreSqlIntegrationTest {
                 .andExpect(jsonPath("$.offers.length()").value(1))
                 .andExpect(jsonPath("$.offers[0].id").value(first.toString()))
                 .andExpect(jsonPath("$.next").value(nullValue()));
-    }
-
-    @Test
-    @DisplayName("OUTGOING + status: принятая исходящая — только при status=ACCEPTED; по умолчанию PENDING")
-    void whenOutgoingWithStatusThenOnlyOffersInStatus() throws Exception {
-        var user = UUID.randomUUID();
-        var recipient = UUID.randomUUID();
-        var accepted = createOffer(user, recipient);
-        mockMvc.perform(post(BASE + "/accept")
-                        .header(USER_HEADER, recipient)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"offerId\":\"%s\"}".formatted(accepted)))
-                .andExpect(status().isOk());
-        var pending = createOffer(user, UUID.randomUUID());
-
-        mockMvc.perform(get(BASE).header(USER_HEADER, user).param("direction", "OUTGOING").param("status", "ACCEPTED"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.offers.length()").value(1))
-                .andExpect(jsonPath("$.offers[0].id").value(accepted.toString()))
-                .andExpect(jsonPath("$.offers[0].status").value("ACCEPTED"));
-        mockMvc.perform(get(BASE).header(USER_HEADER, user).param("direction", "OUTGOING"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.offers.length()").value(1))
-                .andExpect(jsonPath("$.offers[0].id").value(pending.toString()));
     }
 
     @Test

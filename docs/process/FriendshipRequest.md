@@ -60,8 +60,8 @@ HTTP-коды — по контракту `../api/openapi.yaml`, последо�
 | Случай | Команда | Исходное состояние | Новое состояние | Изменение подписки | Изменение дружбы | Исключение |
 | --- | --- | --- | --- | --- | --- | --- |
 | Пользователь предлагает дружбу самому себе | `friendshipOffer` | Заявки нет | Без изменений | Без изменений | Без изменений | `FriendshipOfferToSelfException` |
-| Заявка для принятия не найдена или действует не получатель | `acceptFriendship` | Заявки нет / любое | Без изменений | Без изменений | Без изменений | `FriendshipRequestNotFoundException` |
-| Заявка для отклонения не найдена или действует не получатель | `rejectFriendship` | Заявки нет / любое | Без изменений | Без изменений | Без изменений | `FriendshipRequestNotFoundException` |
+| Заявка для принятия не найдена или действует не получатель | `acceptFriendship` | Заявки нет / любое | Без изменений | Без изменений | Без изменений | `FriendshipOfferNotFoundException` |
+| Заявка для отклонения не найдена или действует не получатель | `rejectFriendship` | Заявки нет / любое | Без изменений | Без изменений | Без изменений | `FriendshipOfferNotFoundException` |
 | Повторное или встречное предложение, заявка ждёт решения | `friendshipOffer` | `PENDING` | `PENDING` | Без изменений | Без изменений | `FriendshipOfferAlreadyPendingException` |
 | Повторное или встречное предложение после принятия | `friendshipOffer` | `ACCEPTED` | `ACCEPTED` | Без изменений | Без изменений | `FriendshipOfferAlreadyAcceptedException` |
 | Повторное или встречное предложение после отклонения | `friendshipOffer` | `REJECTED` | `REJECTED` | Без изменений | Без изменений | `FriendshipOfferAlreadyRejectedException` |

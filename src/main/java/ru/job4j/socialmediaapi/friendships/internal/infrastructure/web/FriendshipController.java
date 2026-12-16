@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendPageResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.GetFriends;
+import ru.job4j.socialmediaapi.friendships.internal.application.usecase.FriendsGet;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.mapper.FriendshipWebMapper;
 
 import java.time.Instant;
@@ -21,7 +21,7 @@ import java.util.UUID;
 public class FriendshipController implements FriendshipApi {
 
     /** Сценарий чтения страницы друзей. */
-    private final GetFriends getFriends;
+    private final FriendsGet getFriends;
 
     /** Преобразует query-параметры в команду сценария и результат обратно. */
     private final FriendshipWebMapper mapper;

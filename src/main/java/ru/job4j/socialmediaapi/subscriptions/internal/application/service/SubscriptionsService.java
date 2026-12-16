@@ -26,9 +26,4 @@ public class SubscriptionsService implements Subscriptions {
                 new CreateSubscriptionRequest(UUID.randomUUID(), followerId, followedId, createdAt)
         ).isPresent();
     }
-
-    @Override
-    public boolean unsubscribe(UUID followerId, UUID followedId) {
-        return subscriptionRepository.deleteSubscription(followerId, followedId);
-    }
 }

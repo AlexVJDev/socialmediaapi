@@ -33,7 +33,7 @@
 | `afterId` | `format: uuid` | `UUID` |
 
 Правило «`afterCreatedAt` и `afterId` вместе или ни одного» в OpenAPI не выражается: его проверяет сценарий
-`GetFeed` (`IncompleteFeedCursorException`). Читатель — текущий пользователь из заголовка `X-User-Id`.
+`FeedGet` (`IncompleteFeedCursorException`). Читатель — текущий пользователь из заголовка `X-User-Id`.
 
 | Эндпоинт | Назначение |
 | --- | --- |

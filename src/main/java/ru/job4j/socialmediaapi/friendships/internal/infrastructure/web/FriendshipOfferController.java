@@ -4,27 +4,22 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.CreateFriendshipOfferResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferDecisionResult;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferPageResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.AcceptFriendshipOffer;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.CreateFriendshipOffer;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.GetFriendshipOffer;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.GetFriendshipOffers;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.RejectFriendshipOffer;
+import ru.job4j.socialmediaapi.friendships.internal.application.usecase.FriendshipOfferCreate;
+import ru.job4j.socialmediaapi.friendships.internal.application.usecase.FriendshipOfferGet;
+import ru.job4j.socialmediaapi.friendships.internal.application.usecase.FriendshipOffersGet;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.mapper.FriendshipOfferWebMapper;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.AcceptFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferDirectionWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferStatusWebRequest;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.RejectFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.shared.security.CurrentUserProvider;
 
 import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Эндпоинты {@code /api/v1/friendship-offer} и {@code /api/v1/friendship-offer/*}.
+ * Эндпоинты {@code /api/v1/friendship-offer} и {@code /api/v1/friendship-offer/{offerId}}.
  * Пути, HTTP-методы, параметры и их валидация берутся из {@link FriendshipOfferApi},
  * сгенерированного по OpenAPI-контракту ({@code docs/api/paths/friendship-offer*.yaml});
  * аннотации здесь не повторяются. Методы возвращают {@code ResponseEntity<?>}, как и интерфейс:
@@ -35,23 +30,17 @@ import java.util.UUID;
 public class FriendshipOfferController implements FriendshipOfferApi {
 
     /** Сценарий создания заявки в друзья. */
-    private final CreateFriendshipOffer createFriendshipOffer;
-
-    /** Сценарий принятия заявки в друзья. */
-    private final AcceptFriendshipOffer acceptFriendshipOffer;
-
-    /** Сценарий отклонения заявки в друзья. */
-    private final RejectFriendshipOffer rejectFriendshipOffer;
+    private final FriendshipOfferCreate createFriendshipOffer;
 
     /** Сценарий чтения одной заявки. */
-    private final GetFriendshipOffer getFriendshipOffer;
+    private final FriendshipOfferGet getFriendshipOffer;
 
     /** Сценарий чтения страницы заявок текущего пользователя. */
-    private final GetFriendshipOffers getFriendshipOffers;
+    private final FriendshipOffersGet getFriendshipOffers;
 
     /**
-     * Текущий пользователь (заголовок {@code X-User-Id}): отправитель, принимающий или отклоняющий заявку,
-     * читатель страницы заявок. Нет заголовка или не UUID — {@code 401} ({@code GlobalExceptionHandler}).
+     * Текущий пользователь (заголовок {@code X-User-Id}): отправитель заявки, читатель страницы заявок.
+     * Нет заголовка или не UUID — {@code 401} ({@code GlobalExceptionHandler}).
      */
     private final CurrentUserProvider currentUser;
 
@@ -75,43 +64,8 @@ public class FriendshipOfferController implements FriendshipOfferApi {
             CreateFriendshipOfferWebRequest request
     ) {
         UUID fromUserId = currentUser.currentUserId();
-        CreateFriendshipOfferResult result = createFriendshipOffer.create(mapper.toCommand(fromUserId, request));
+        FriendshipOfferCreateResult result = createFriendshipOffer.create(mapper.toCommand(fromUserId, request));
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(result));
-    }
-
-    /**
-     * {@code 200} с принятой заявкой; дружба и обратная подписка создаются
-     * в той же транзакции. На ошибки ({@code 404} — заявки нет или пользователь не её получатель,
-     * {@code 409} — уже решена) отвечает {@code FriendshipOfferExceptionHandler}.
-     * Принимающий — текущий пользователь.
-     *
-     * @param request принимаемая заявка
-     * @return принятая заявка
-     */
-    @Override
-    public ResponseEntity<?> acceptFriendshipOffer(
-            AcceptFriendshipOfferWebRequest request
-    ) {
-        UUID actorId = currentUser.currentUserId();
-        FriendshipOfferDecisionResult result = acceptFriendshipOffer.accept(mapper.toAcceptCommand(actorId, request));
-        return ResponseEntity.ok(mapper.toAcceptResponse(result));
-    }
-
-    /**
-     * {@code 200} с отклонённой заявкой; дружба не создаётся, отправитель остаётся подписанным.
-     * На ошибки ({@code 404} — заявки нет или пользователь не её получатель, {@code 409} — уже решена)
-     * отвечает {@code FriendshipOfferExceptionHandler}. Отклоняющий — текущий пользователь.
-     *
-     * @param request отклоняемая заявка
-     * @return отклонённая заявка
-     */
-    @Override
-    public ResponseEntity<?> rejectFriendshipOffer(
-            RejectFriendshipOfferWebRequest request
-    ) {
-        UUID actorId = currentUser.currentUserId();
-        FriendshipOfferDecisionResult result = rejectFriendshipOffer.reject(mapper.toRejectCommand(actorId, request));
-        return ResponseEntity.ok(mapper.toRejectResponse(result));
     }
 
     /**

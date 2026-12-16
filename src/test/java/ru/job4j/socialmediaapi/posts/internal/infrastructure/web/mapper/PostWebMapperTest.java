@@ -4,9 +4,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import ru.job4j.socialmediaapi.posts.internal.application.model.FeedCursorResult;
-import ru.job4j.socialmediaapi.posts.internal.application.model.CreatePostCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.PostCreateCommand;
 import ru.job4j.socialmediaapi.posts.internal.application.model.FeedPageResult;
-import ru.job4j.socialmediaapi.posts.internal.application.model.GetFeedCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.FeedGetCommand;
 import ru.job4j.socialmediaapi.posts.internal.application.model.PostResult;
 import ru.job4j.socialmediaapi.posts.internal.domain.model.PostStatus;
 import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.request.PostWebRequest;
@@ -34,9 +34,9 @@ class PostWebMapperTest {
         var afterCreatedAt = Instant.parse("2026-10-15T10:00:00Z");
 
         assertThat(mapper.toGetFeedCommand(reader, 20, null, null))
-                .isEqualTo(new GetFeedCommand(reader, null, null, 20));
+                .isEqualTo(new FeedGetCommand(reader, null, null, 20));
         assertThat(mapper.toGetFeedCommand(reader, 5, afterCreatedAt, afterId))
-                .isEqualTo(new GetFeedCommand(reader, afterCreatedAt, afterId, 5));
+                .isEqualTo(new FeedGetCommand(reader, afterCreatedAt, afterId, 5));
     }
 
     @Test
@@ -64,6 +64,6 @@ class PostWebMapperTest {
         var actor = UUID.randomUUID();
 
         assertThat(mapper.toCreatePostCommand(actor, new PostWebRequest("Заголовок", "Текст")))
-                .isEqualTo(new CreatePostCommand(actor, "Заголовок", "Текст"));
+                .isEqualTo(new PostCreateCommand(actor, "Заголовок", "Текст"));
     }
 }

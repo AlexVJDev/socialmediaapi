@@ -8,10 +8,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.FriendshipOfferRepository;
 import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
+import ru.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipOfferJpaRepository;
 import ru.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipOfferAlreadyExistsException;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferRequest;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferResponse;
@@ -23,7 +23,6 @@ import ru.job4j.socialmediaapi.friendships.internal.application.port.model.Updat
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,7 +32,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 
 @SpringBootTest
 @DisplayName("Persistence-адаптер заявок в друзья: таблица friendship_offer")
@@ -49,9 +47,9 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
     @Autowired
     private FriendshipOfferRepository repository;
 
-    /** Прямой доступ к БД для подготовки и проверки данных. */
+    /** JPA-репозиторий таблицы — для подготовки и проверки данных. */
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private FriendshipOfferJpaRepository jpaRepository;
 
     /** Выполняет код в транзакции, как это делает сервис. */
     @Autowired
@@ -60,21 +58,10 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
     @Test
     @DisplayName("Заявка с неизвестным статусом выбросит исключение из-за CHECK-ограничения на status")
     void whenCreateFriendshipOfferWithUnknownStatusThenThrowException() {
-        var now = Timestamp.from(Instant.parse("2026-10-06T10:15:00Z"));
+        var now = Instant.parse("2026-10-06T10:15:00Z");
 
-        assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO friendship_offer (
-                    id, from_user_id, to_user_id,
-                    status, created_at, updated_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                "UNKNOWN",
-                now,
-                now
+        assertThatThrownBy(() -> jpaRepository.create(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "UNKNOWN", now
         )).isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -124,10 +111,8 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
                 UUID.randomUUID(), toUserId, fromUserId
         ))).isInstanceOf(FriendshipOfferAlreadyExistsException.class)
                 .hasNoCause();
-        assertThat(jdbcTemplate.queryForObject("""
-                SELECT count(*) FROM friendship_offer
-                WHERE (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
-                """, Integer.class, fromUserId, toUserId, toUserId, fromUserId)).isOne();
+        assertThat(jpaRepository.countByFromUserIdAndToUserId(fromUserId, toUserId)
+                + jpaRepository.countByFromUserIdAndToUserId(toUserId, fromUserId)).isOne();
     }
 
     @Test
@@ -215,10 +200,7 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
         var fromUserId = UUID.randomUUID();
         var toUserId = UUID.randomUUID();
         repository.createFriendshipOffer(request(id, fromUserId, toUserId));
-        jdbcTemplate.update(
-                "UPDATE friendship_offer SET status = ? WHERE id = ?",
-                status.name(), id
-        );
+        jpaRepository.updateStatusIfPending(id, toUserId, status, DECIDED_AT);
 
         var result = repository.findByPair(fromUserId, toUserId);
 
@@ -241,7 +223,7 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
                 offer.id(), offer.fromUserId(), offer.toUserId(), decision, offer.createdAt(), DECIDED_AT
         );
         assertThat(result).contains(expected);
-        assertThat(repository.findByIdAndRecipient(offer.id(), offer.toUserId()))
+        assertThat(repository.findById(offer.id()))
                 .map(FindFriendshipOfferResponse::status)
                 .contains(decision);
     }
@@ -258,7 +240,7 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
 
             assertThat(result).isEmpty();
         }
-        assertThat(repository.findByIdAndRecipient(offer.id(), offer.toUserId()))
+        assertThat(repository.findById(offer.id()))
                 .contains(new FindFriendshipOfferResponse(
                         offer.id(), offer.fromUserId(), offer.toUserId(),
                         FriendshipOfferStatus.PENDING, offer.createdAt(), offer.updatedAt()
@@ -281,7 +263,7 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
 
             assertThat(result).isEmpty();
         }
-        assertThat(repository.findByIdAndRecipient(offer.id(), offer.toUserId()))
+        assertThat(repository.findById(offer.id()))
                 .hasValueSatisfying(stored -> {
                     assertThat(stored.status()).isEqualTo(decided);
                     assertThat(stored.updatedAt()).isEqualTo(DECIDED_AT);
@@ -296,19 +278,6 @@ class FriendshipOfferPersistenceAdapterTest extends PostgreSqlIntegrationTest {
         ));
 
         assertThat(result).isEmpty();
-    }
-
-    @Test
-    @DisplayName("findByIdAndRecipient: находит заявку получателя, но не отправителю, постороннему и по чужому id")
-    void whenFindByIdAndRecipientThenOnlyRecipientFindsOffer() {
-        var offer = repository.createFriendshipOffer(request(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
-
-        assertThat(repository.findByIdAndRecipient(offer.id(), offer.toUserId()))
-                .map(FindFriendshipOfferResponse::id)
-                .contains(offer.id());
-        assertThat(repository.findByIdAndRecipient(offer.id(), offer.fromUserId())).isEmpty();
-        assertThat(repository.findByIdAndRecipient(offer.id(), UUID.randomUUID())).isEmpty();
-        assertThat(repository.findByIdAndRecipient(UUID.randomUUID(), offer.toUserId())).isEmpty();
     }
 
     @Test

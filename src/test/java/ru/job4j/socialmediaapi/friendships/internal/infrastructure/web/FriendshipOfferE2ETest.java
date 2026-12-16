@@ -18,15 +18,11 @@ import org.springframework.http.ResponseEntity;
 import ru.job4j.socialmediaapi.E2ETest;
 import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipOfferJpaRepository;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.AcceptFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.RejectFriendshipOfferWebRequest;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.AcceptFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.CreateFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferCursorWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferPageWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferWebResponse;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.RejectFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
@@ -74,10 +70,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
     /** Ожидаемое тело {@code 404}: заявки нет или действующий пользователь не её получатель. */
     private static final ApiErrorResponse NOT_FOUND =
             new ApiErrorResponse(404, "Предложение дружбы не найдено", ApiErrorCode.FRIENDSHIP_OFFER_NOT_FOUND);
-
-    /** Ожидаемое тело {@code 409} для принятой заявки. */
-    private static final ApiErrorResponse ALREADY_ACCEPTED =
-            new ApiErrorResponse(409, "Предложение дружбы уже принято", ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_ACCEPTED);
 
     /** Ожидаемое тело {@code 409} для отклонённой заявки. */
     private static final ApiErrorResponse ALREADY_REJECTED =
@@ -151,30 +143,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
         }
 
         @Test
-        @DisplayName("Повтор и встречная заявка после accept: 409 FRIENDSHIP_OFFER_ALREADY_ACCEPTED")
-        void whenOfferAcceptedThenRepeatAndCounterConflict() {
-            var fromUserId = UUID.randomUUID();
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(fromUserId, toUserId);
-            accept(offer.getId(), toUserId);
-
-            expectError(create(fromUserId, toUserId), HttpStatus.CONFLICT, ALREADY_ACCEPTED);
-            expectError(create(toUserId, fromUserId), HttpStatus.CONFLICT, ALREADY_ACCEPTED);
-        }
-
-        @Test
-        @DisplayName("Повтор и встречная заявка после reject: 409 FRIENDSHIP_OFFER_ALREADY_REJECTED")
-        void whenOfferRejectedThenRepeatAndCounterConflict() {
-            var fromUserId = UUID.randomUUID();
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(fromUserId, toUserId);
-            reject(offer.getId(), toUserId);
-
-            expectError(create(fromUserId, toUserId), HttpStatus.CONFLICT, ALREADY_REJECTED);
-            expectError(create(toUserId, fromUserId), HttpStatus.CONFLICT, ALREADY_REJECTED);
-        }
-
-        @Test
         @DisplayName("Заявка пары уже REJECTED в БД: 409 FRIENDSHIP_OFFER_ALREADY_REJECTED, заявка не изменилась")
         void whenRejectedOfferSavedThenCreateConflictAndOfferKept() {
             var offerId = UUID.randomUUID();
@@ -232,156 +200,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
     }
 
     @Nested
-    @DisplayName("POST /accept")
-    class Accept {
-
-        @Test
-        @DisplayName("Получатель принимает PENDING-заявку: 200 и заявка ACCEPTED с временем принятия")
-        void whenRecipientAcceptsThenAccepted() {
-            var fromUserId = UUID.randomUUID();
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(fromUserId, toUserId);
-
-            var response = accept(offer.getId(), toUserId);
-
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            var expected = new AcceptFriendshipOfferWebResponse()
-                    .id(offer.getId())
-                    .fromUserId(fromUserId)
-                    .toUserId(toUserId)
-                    .status(AcceptFriendshipOfferWebResponse.StatusEnum.ACCEPTED)
-                    .createdAt(offer.getCreatedAt());
-            assertThat(response.getBody())
-                    .usingRecursiveComparison()
-                    .ignoringFields("acceptedAt")
-                    .isEqualTo(expected);
-            assert response.getBody() != null;
-            assertThat(response.getBody().getAcceptedAt()).isAfter(offer.getCreatedAt());
-        }
-
-        @Test
-        @DisplayName("Повторное принятие: 409 FRIENDSHIP_OFFER_ALREADY_ACCEPTED")
-        void whenAcceptedTwiceThenConflict() {
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(UUID.randomUUID(), toUserId);
-            accept(offer.getId(), toUserId);
-
-            expectError(accept(offer.getId(), toUserId, ApiErrorResponse.class), HttpStatus.CONFLICT, ALREADY_ACCEPTED);
-        }
-
-        @Test
-        @DisplayName("Принятие отклонённой заявки: 409 FRIENDSHIP_OFFER_ALREADY_REJECTED")
-        void whenAcceptRejectedThenConflict() {
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(UUID.randomUUID(), toUserId);
-            reject(offer.getId(), toUserId);
-
-            expectError(accept(offer.getId(), toUserId, ApiErrorResponse.class), HttpStatus.CONFLICT, ALREADY_REJECTED);
-        }
-
-        @Test
-        @DisplayName("X-User-Id не получатель (отправитель или посторонний): 404 FRIENDSHIP_OFFER_NOT_FOUND")
-        void whenActorIsNotRecipientThenNotFound() {
-            var fromUserId = UUID.randomUUID();
-            var offer = createOffer(fromUserId, UUID.randomUUID());
-
-            expectError(accept(offer.getId(), fromUserId, ApiErrorResponse.class), HttpStatus.NOT_FOUND, NOT_FOUND);
-            expectError(accept(offer.getId(), UUID.randomUUID(), ApiErrorResponse.class),
-                    HttpStatus.NOT_FOUND, NOT_FOUND);
-        }
-
-        @Test
-        @DisplayName("Заявки нет: 404 FRIENDSHIP_OFFER_NOT_FOUND")
-        void whenOfferMissingThenNotFound() {
-            expectError(accept(UUID.randomUUID(), UUID.randomUUID(), ApiErrorResponse.class),
-                    HttpStatus.NOT_FOUND, NOT_FOUND);
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("ru.job4j.socialmediaapi.friendships.internal.infrastructure.web"
-                + ".FriendshipOfferE2ETest#invalidDecisionBodies")
-        @DisplayName("Некорректное тело: 400 VALIDATION_ERROR")
-        void whenInvalidBodyThenBadRequest(String situation, String body) {
-            expectError(postJson("/accept", SELF, body), HttpStatus.BAD_REQUEST, INVALID_REQUEST);
-        }
-    }
-
-    @Nested
-    @DisplayName("POST /reject")
-    class Reject {
-
-        @Test
-        @DisplayName("Получатель отклоняет PENDING-заявку: 200 и заявка REJECTED с временем отклонения")
-        void whenRecipientRejectsThenRejected() {
-            var fromUserId = UUID.randomUUID();
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(fromUserId, toUserId);
-
-            var response = reject(offer.getId(), toUserId);
-
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            var expected = new RejectFriendshipOfferWebResponse()
-                    .id(offer.getId())
-                    .fromUserId(fromUserId)
-                    .toUserId(toUserId)
-                    .status(RejectFriendshipOfferWebResponse.StatusEnum.REJECTED)
-                    .createdAt(offer.getCreatedAt());
-            assertThat(response.getBody())
-                    .usingRecursiveComparison()
-                    .ignoringFields("rejectedAt")
-                    .isEqualTo(expected);
-            assert response.getBody() != null;
-            assertThat(response.getBody().getRejectedAt()).isAfter(offer.getCreatedAt());
-        }
-
-        @Test
-        @DisplayName("Повторное отклонение: 409 FRIENDSHIP_OFFER_ALREADY_REJECTED")
-        void whenRejectedTwiceThenConflict() {
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(UUID.randomUUID(), toUserId);
-            reject(offer.getId(), toUserId);
-
-            expectError(reject(offer.getId(), toUserId, ApiErrorResponse.class), HttpStatus.CONFLICT, ALREADY_REJECTED);
-        }
-
-        @Test
-        @DisplayName("Отклонение принятой заявки: 409 FRIENDSHIP_OFFER_ALREADY_ACCEPTED")
-        void whenRejectAcceptedThenConflict() {
-            var toUserId = UUID.randomUUID();
-            var offer = createOffer(UUID.randomUUID(), toUserId);
-            accept(offer.getId(), toUserId);
-
-            expectError(reject(offer.getId(), toUserId, ApiErrorResponse.class), HttpStatus.CONFLICT, ALREADY_ACCEPTED);
-        }
-
-        @Test
-        @DisplayName("X-User-Id не получатель (отправитель или посторонний): 404 FRIENDSHIP_OFFER_NOT_FOUND")
-        void whenActorIsNotRecipientThenNotFound() {
-            var fromUserId = UUID.randomUUID();
-            var offer = createOffer(fromUserId, UUID.randomUUID());
-
-            expectError(reject(offer.getId(), fromUserId, ApiErrorResponse.class), HttpStatus.NOT_FOUND, NOT_FOUND);
-            expectError(reject(offer.getId(), UUID.randomUUID(), ApiErrorResponse.class),
-                    HttpStatus.NOT_FOUND, NOT_FOUND);
-        }
-
-        @Test
-        @DisplayName("Заявки нет: 404 FRIENDSHIP_OFFER_NOT_FOUND")
-        void whenOfferMissingThenNotFound() {
-            expectError(reject(UUID.randomUUID(), UUID.randomUUID(), ApiErrorResponse.class),
-                    HttpStatus.NOT_FOUND, NOT_FOUND);
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @MethodSource("ru.job4j.socialmediaapi.friendships.internal.infrastructure.web"
-                + ".FriendshipOfferE2ETest#invalidDecisionBodies")
-        @DisplayName("Некорректное тело: 400 VALIDATION_ERROR")
-        void whenInvalidBodyThenBadRequest(String situation, String body) {
-            expectError(postJson("/reject", SELF, body), HttpStatus.BAD_REQUEST, INVALID_REQUEST);
-        }
-    }
-
-    @Nested
     @DisplayName("GET /{offerId}")
     class GetById {
 
@@ -394,21 +212,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody()).isEqualTo(pending(offer));
-        }
-
-        @Test
-        @DisplayName("Принятая заявка: 200, статус ACCEPTED, updatedAt = acceptedAt")
-        void whenAcceptedOfferThenOk() {
-            var offer = createOffer(UUID.randomUUID(), UUID.randomUUID());
-            var accepted = accept(offer.getId(), offer.getToUserId()).getBody();
-
-            var response = getOffer(offer.getId().toString(), FriendshipOfferWebResponse.class);
-
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assert accepted != null;
-            assertThat(response.getBody()).isEqualTo(pending(offer)
-                    .status(FriendshipOfferWebResponse.StatusEnum.ACCEPTED)
-                    .updatedAt(accepted.getAcceptedAt()));
         }
 
         @Test
@@ -450,25 +253,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
             var last = getPage(user, "?direction=INCOMING&limit=2&afterCreatedAt={createdAt}&afterId={id}",
                     page.getNext().getCreatedAt(), page.getNext().getId());
             assertThat(last).isEqualTo(new FriendshipOfferPageWebResponse(List.of(first), null));
-        }
-
-        @Test
-        @DisplayName("OUTGOING: исходящие пользователя; status=ACCEPTED — только принятые")
-        void whenOutgoingThenOffersOfSenderInStatus() {
-            var user = UUID.randomUUID();
-            var recipient = UUID.randomUUID();
-            var accepted = createOffer(user, recipient);
-            assertThat(accept(accepted.getId(), recipient).getStatusCode()).isEqualTo(HttpStatus.OK);
-            var waiting = pending(createOffer(user, UUID.randomUUID()));
-
-            assertThat(getPage(user, "?direction=OUTGOING"))
-                    .isEqualTo(new FriendshipOfferPageWebResponse(List.of(waiting), null));
-            assertThat(getPage(user, "?direction=OUTGOING&status=ACCEPTED").getOffers())
-                    .singleElement()
-                    .satisfies(offer -> {
-                        assertThat(offer.getId()).isEqualTo(accepted.getId());
-                        assertThat(offer.getStatus()).isEqualTo(FriendshipOfferWebResponse.StatusEnum.ACCEPTED);
-                    });
         }
 
         @Test
@@ -514,17 +298,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
         }
     }
 
-    /**
-     * @return ситуация и тело запроса для некорректных запросов accept / reject из контракта
-     */
-    static Stream<Arguments> invalidDecisionBodies() {
-        return Stream.of(
-                Arguments.of("нет offerId", "{}"),
-                Arguments.of("offerId null", "{\"offerId\":null}"),
-                Arguments.of("offerId не UUID", "{\"offerId\":\"42\"}")
-        );
-    } // */
-
     private CreateFriendshipOfferWebResponse createOffer(UUID fromUserId, UUID toUserId) {
         var response = restTemplate.postForEntity(BASE + "/create",
                 asUser(fromUserId, new CreateFriendshipOfferWebRequest(toUserId)),
@@ -536,24 +309,6 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
     private ResponseEntity<ApiErrorResponse> create(UUID fromUserId, UUID toUserId) {
         return restTemplate.postForEntity(BASE + "/create",
                 asUser(fromUserId, new CreateFriendshipOfferWebRequest(toUserId)), ApiErrorResponse.class);
-    }
-
-    private ResponseEntity<AcceptFriendshipOfferWebResponse> accept(UUID offerId, UUID actorId) {
-        return accept(offerId, actorId, AcceptFriendshipOfferWebResponse.class);
-    }
-
-    private <T> ResponseEntity<T> accept(UUID offerId, UUID actorId, Class<T> type) {
-        return restTemplate.postForEntity(BASE + "/accept",
-                asUser(actorId, new AcceptFriendshipOfferWebRequest(offerId)), type);
-    }
-
-    private ResponseEntity<RejectFriendshipOfferWebResponse> reject(UUID offerId, UUID actorId) {
-        return reject(offerId, actorId, RejectFriendshipOfferWebResponse.class);
-    }
-
-    private <T> ResponseEntity<T> reject(UUID offerId, UUID actorId, Class<T> type) {
-        return restTemplate.postForEntity(BASE + "/reject",
-                asUser(actorId, new RejectFriendshipOfferWebRequest(offerId)), type);
     }
 
     private ResponseEntity<ApiErrorResponse> postJson(String path, UUID user, String json) {

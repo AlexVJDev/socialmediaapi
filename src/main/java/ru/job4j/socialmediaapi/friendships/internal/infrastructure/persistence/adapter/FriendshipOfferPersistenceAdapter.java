@@ -74,11 +74,6 @@ public class FriendshipOfferPersistenceAdapter implements FriendshipOfferReposit
     }
 
     @Override
-    public Optional<FindFriendshipOfferResponse> findByIdAndRecipient(UUID offerId, UUID recipientId) {
-        return jpaRepository.findByIdAndToUserId(offerId, recipientId).map(mapper::toFindResponse);
-    }
-
-    @Override
     public Optional<FindFriendshipOfferResponse> findById(UUID offerId) {
         return jpaRepository.findById(offerId).map(mapper::toFindResponse);
     }

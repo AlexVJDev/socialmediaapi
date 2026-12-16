@@ -17,7 +17,7 @@ import ru.job4j.socialmediaapi.friendships.internal.application.exception.Incomp
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyPendingException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferToSelfException;
-import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipRequestNotFoundException;
+import ru.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferNotFoundException;
 import tools.jackson.databind.DatabindException;
 
 import java.util.List;
@@ -78,10 +78,10 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * Тело create, accept, reject не преобразовалось в DTO: Spring MVC уже выбрал метод контроллера.
+     * Тело create не преобразовалось в DTO: Spring MVC уже выбрал метод контроллера.
      * Срабатывает раньше {@code GlobalExceptionHandler.handleHttpMessageNotReadable}.
      * <ul>
-     *     <li>JSON синтаксически верен, но поле не того типа ({@code toUserId} или {@code offerId} не UUID):
+     *     <li>JSON синтаксически верен, но поле не того типа ({@code toUserId} не UUID):
      *     причина — {@link DatabindException}, ответ VALIDATION_ERROR;</li>
      *     <li>синтаксис JSON нарушен или тела нет: ответ MALFORMED_JSON.</li>
      * </ul>
@@ -109,18 +109,17 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * Принятие/отклонение заявки, которой нет или получатель которой не тот, кто действует
-     * (чужая заявка не раскрывается); чтение несуществующей заявки.
+     * Чтение несуществующей заявки.
      *
      * @return {@code 404} с телом ошибки FRIENDSHIP_OFFER_NOT_FOUND
      */
-    @ExceptionHandler(FriendshipRequestNotFoundException.class)
+    @ExceptionHandler(FriendshipOfferNotFoundException.class)
     public ProblemDetail handleNotFound() {
         return ApiProblems.problem(HttpStatus.NOT_FOUND, NOT_FOUND, ApiErrorCode.FRIENDSHIP_OFFER_NOT_FOUND);
     }
 
     /**
-     * Заявка пары уже принята: повторная или встречная заявка, повторное решение.
+     * Заявка пары уже принята: повторная или встречная заявка.
      *
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_ACCEPTED
      */
@@ -131,7 +130,7 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * Заявка пары уже отклонена: повторная или встречная заявка, повторное решение.
+     * Заявка пары уже отклонена: повторная или встречная заявка.
      *
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_REJECTED
      */
@@ -143,7 +142,7 @@ public class FriendshipOfferExceptionHandler {
 
     /**
      * Сервис пробрасывает дубликат, только если существующую заявку не удалось прочитать
-     * после нарушения уникального ключа (см. {@code CreateFriendshipOffer}): заявка есть,
+     * после нарушения уникального ключа (см. {@code FriendshipOfferCreate}): заявка есть,
      * но её статус неизвестен, поэтому клиент получает конфликт: заявка пары уже существует.
      * Случай логируется, потому что его не должно быть.
      *

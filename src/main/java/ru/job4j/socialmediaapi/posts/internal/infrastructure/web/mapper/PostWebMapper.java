@@ -5,15 +5,15 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.ReportingPolicy;
 import org.mapstruct.ValueMapping;
-import ru.job4j.socialmediaapi.posts.internal.application.model.CreatePostCommand;
-import ru.job4j.socialmediaapi.posts.internal.application.model.DeletePostCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.PostCreateCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.PostDeleteCommand;
 import ru.job4j.socialmediaapi.posts.internal.application.model.FeedCursorResult;
 import ru.job4j.socialmediaapi.posts.internal.application.model.FeedPageResult;
-import ru.job4j.socialmediaapi.posts.internal.application.model.GetFeedCommand;
-import ru.job4j.socialmediaapi.posts.internal.application.model.GetPostCommand;
-import ru.job4j.socialmediaapi.posts.internal.application.model.GetUserPostsCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.FeedGetCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.PostGetCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.UserPostsGetCommand;
 import ru.job4j.socialmediaapi.posts.internal.application.model.PostResult;
-import ru.job4j.socialmediaapi.posts.internal.application.model.UpdatePostCommand;
+import ru.job4j.socialmediaapi.posts.internal.application.model.PostUpdateCommand;
 import ru.job4j.socialmediaapi.posts.internal.domain.model.PostStatus;
 import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.request.PostWebRequest;
 import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.response.PostCursorWebResponse;
@@ -43,7 +43,7 @@ import static org.mapstruct.MappingConstants.ComponentModel.SPRING;
 public interface PostWebMapper {
 
     @Mapping(target = "postId", source = "postId")
-    GetPostCommand toGetPostCommand(UUID postId);
+    PostGetCommand toGetPostCommand(UUID postId);
 
     /**
      * @param followerId     reader of the feed
@@ -52,7 +52,7 @@ public interface PostWebMapper {
      * @param afterId        {@code next.id} of the previous page, {@code null} for the first page
      * @return the command of the scenario
      */
-    GetFeedCommand toGetFeedCommand(UUID followerId, Integer limit, Instant afterCreatedAt, UUID afterId);
+    FeedGetCommand toGetFeedCommand(UUID followerId, Integer limit, Instant afterCreatedAt, UUID afterId);
 
     /**
      * @param authorId       автор постов
@@ -61,7 +61,7 @@ public interface PostWebMapper {
      * @param afterId        {@code next.id} предыдущей страницы, {@code null} для первой
      * @return команда сценария
      */
-    GetUserPostsCommand toGetUserPostsCommand(UUID authorId, Integer limit, Instant afterCreatedAt, UUID afterId);
+    UserPostsGetCommand toGetUserPostsCommand(UUID authorId, Integer limit, Instant afterCreatedAt, UUID afterId);
 
     /**
      * @param actorId текущий пользователь — автор поста; из тела запроса автор не берётся
@@ -71,7 +71,7 @@ public interface PostWebMapper {
     @Mapping(target = "actorId", source = "actorId")
     @Mapping(target = "title", source = "request.title")
     @Mapping(target = "content", source = "request.content")
-    CreatePostCommand toCreatePostCommand(UUID actorId, PostWebRequest request);
+    PostCreateCommand toCreatePostCommand(UUID actorId, PostWebRequest request);
 
     /**
      * @param postId  пост
@@ -83,14 +83,14 @@ public interface PostWebMapper {
     @Mapping(target = "actorId", source = "actorId")
     @Mapping(target = "title", source = "request.title")
     @Mapping(target = "content", source = "request.content")
-    UpdatePostCommand toUpdatePostCommand(UUID postId, UUID actorId, PostWebRequest request);
+    PostUpdateCommand toUpdatePostCommand(UUID postId, UUID actorId, PostWebRequest request);
 
     /**
      * @param postId  пост
      * @param actorId текущий пользователь
      * @return команда сценария
      */
-    DeletePostCommand toDeletePostCommand(UUID postId, UUID actorId);
+    PostDeleteCommand toDeletePostCommand(UUID postId, UUID actorId);
 
     PostWebResponse toResponse(PostResult result);
 

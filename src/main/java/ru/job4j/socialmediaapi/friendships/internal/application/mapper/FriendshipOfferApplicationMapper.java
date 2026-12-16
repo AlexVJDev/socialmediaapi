@@ -3,9 +3,8 @@ package ru.job4j.socialmediaapi.friendships.internal.application.mapper;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.CreateFriendshipOfferResult;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCursorResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferDecisionResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferPageResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferRequest;
@@ -13,7 +12,6 @@ import ru.job4j.socialmediaapi.friendships.internal.application.port.model.Creat
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.FindFriendshipOfferResponse;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.FriendshipOfferCursor;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.FriendshipOfferPageResponse;
-import ru.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusResponse;
 import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOffer;
 
 import java.util.Optional;
@@ -25,14 +23,7 @@ public interface FriendshipOfferApplicationMapper {
 
     CreateFriendshipOfferRequest toRequest(FriendshipOffer offer);
 
-    CreateFriendshipOfferResult toResult(CreateFriendshipOfferResponse response);
-
-    /**
-     * @param response offer as stored after the decision
-     * @return the result of accept/reject; {@code decidedAt} is the time of the status change
-     */
-    @Mapping(target = "decidedAt", source = "updatedAt")
-    FriendshipOfferDecisionResult toResult(UpdateFriendshipOfferStatusResponse response);
+    FriendshipOfferCreateResult toResult(CreateFriendshipOfferResponse response);
 
     /**
      * Restores the domain offer from the stored one (its invariants are checked again).

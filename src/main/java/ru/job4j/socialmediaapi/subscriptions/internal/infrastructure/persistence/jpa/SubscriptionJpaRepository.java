@@ -58,34 +58,22 @@ public interface SubscriptionJpaRepository extends Repository<SubscriptionEntity
     /**
      * @param followerId подписчик
      * @param followedId пользователь, на которого подписались
-     * @return {@code true}, если подписка в этом направлении есть
-     */
-    boolean existsByFollowerIdAndFollowedId(UUID followerId, UUID followedId);
-
-    /**
-     * @param followerId подписчик
-     * @param followedId пользователь, на которого подписались
      * @return подписка в этом направлении; пусто, если её нет
      */
     Optional<SubscriptionEntity> findByFollowerIdAndFollowedId(UUID followerId, UUID followedId);
 
     /**
-     * Удаляет подписку в одном направлении.
-     *
      * @param followerId подписчик
-     * @param followedId пользователь, на которого подписались
-     * @return число удалённых строк: 1 или 0
+     * @param followedId пользователь, на которого подписаны
+     * @return число подписок в этом направлении (0 или 1)
      */
-    @Transactional
-    @Modifying(clearAutomatically = true)
-    @Query("""
-            DELETE FROM SubscriptionEntity s
-            WHERE s.followerId = :followerId AND s.followedId = :followedId
-            """)
-    int deleteSubscription(
-            @Param("followerId") UUID followerId,
-            @Param("followedId") UUID followedId
-    );
+    long countByFollowerIdAndFollowedId(UUID followerId, UUID followedId);
+
+    /**
+     * @param followerId подписчик
+     * @return число подписок пользователя
+     */
+    long countByFollowerId(UUID followerId);
 
     /**
      * Подписки пользователя (он — {@code follower_id}), сначала новые; индекс {@code idx_subscriptions_follower}.

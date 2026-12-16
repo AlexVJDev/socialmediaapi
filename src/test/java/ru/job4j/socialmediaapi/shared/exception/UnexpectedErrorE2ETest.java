@@ -8,7 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import ru.job4j.socialmediaapi.E2ETest;
-import ru.job4j.socialmediaapi.friendships.internal.application.usecase.GetFriendshipOffer;
+import ru.job4j.socialmediaapi.friendships.internal.application.usecase.FriendshipOfferGet;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import ru.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
@@ -34,7 +34,7 @@ class UnexpectedErrorE2ETest extends PostgreSqlIntegrationTest {
 
     /** Use case that fails unexpectedly. */
     @MockitoBean
-    private GetFriendshipOffer getFriendshipOffer;
+    private FriendshipOfferGet getFriendshipOffer;
 
     @Test
     @DisplayName("Исключение в use case: 500 INTERNAL_ERROR, текст исключения в тело не попадает")

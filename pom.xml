@@ -46,15 +46,11 @@
 		<!-- OpenAPI generation of module friendships (see openapi-generator-maven-plugin) -->
 		<openapi.friendships.spec>${project.basedir}/docs/api/modules/friendships.yaml</openapi.friendships.spec>
 		<openapi.friendships.package>ru.job4j.socialmediaapi.friendships.internal.infrastructure.web</openapi.friendships.package>
-		<openapi.friendships.requests>CreateFriendshipOfferWebRequest,AcceptFriendshipOfferWebRequest,RejectFriendshipOfferWebRequest,friendship-offer-direction,friendship-offer-status</openapi.friendships.requests>
-		<openapi.friendships.responses>CreateFriendshipOfferWebResponse,AcceptFriendshipOfferWebResponse,RejectFriendshipOfferWebResponse,friendship-offer,friendship-offer-page,friendship-offer-cursor,friend,friend-page,friend-cursor</openapi.friendships.responses>
+		<openapi.friendships.requests>CreateFriendshipOfferWebRequest,friendship-offer-direction,friendship-offer-status</openapi.friendships.requests>
+		<openapi.friendships.responses>CreateFriendshipOfferWebResponse,friendship-offer,friendship-offer-page,friendship-offer-cursor,friend,friend-page,friend-cursor</openapi.friendships.responses>
 		<openapi.friendships.inline-names>
 			createFriendshipOffer_request=CreateFriendshipOfferWebRequest,
-			acceptFriendshipOffer_request=AcceptFriendshipOfferWebRequest,
-			rejectFriendshipOffer_request=RejectFriendshipOfferWebRequest,
-			createFriendshipOffer_201_response=CreateFriendshipOfferWebResponse,
-			acceptFriendshipOffer_200_response=AcceptFriendshipOfferWebResponse,
-			rejectFriendshipOffer_200_response=RejectFriendshipOfferWebResponse
+			createFriendshipOffer_201_response=CreateFriendshipOfferWebResponse
 		</openapi.friendships.inline-names>
 		<!-- Names of the schemas from docs/api/schemas/*.yaml (the schema is named by its file).
 		     modelsToGenerate takes the file name (friendship-offer), not the mapped one. -->
@@ -76,11 +72,7 @@
 			${openapi.common.imports},
 			ApiErrorResponse=ru.job4j.socialmediaapi.shared.web.ApiErrorResponse,
 			CreateFriendshipOfferWebRequest=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest,
-			AcceptFriendshipOfferWebRequest=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.AcceptFriendshipOfferWebRequest,
-			RejectFriendshipOfferWebRequest=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.RejectFriendshipOfferWebRequest,
 			CreateFriendshipOfferWebResponse=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.CreateFriendshipOfferWebResponse,
-			AcceptFriendshipOfferWebResponse=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.AcceptFriendshipOfferWebResponse,
-			RejectFriendshipOfferWebResponse=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.RejectFriendshipOfferWebResponse,
 			FriendshipOfferWebResponse=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferWebResponse,
 			FriendshipOfferPageWebResponse=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferPageWebResponse,
 			FriendshipOfferCursorWebResponse=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferCursorWebResponse,
@@ -90,15 +82,12 @@
 			FriendshipOfferDirectionWebRequest=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferDirectionWebRequest,
 			FriendshipOfferStatusWebRequest=ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferStatusWebRequest
 		</openapi.friendships.imports>
-		<!-- OpenAPI generation of module subscriptions. Request body of POST /api/v1/subscribes is inline
-		     (subscribe_request); the subscription in responses is docs/api/schemas/subscription.yaml.
+		<!-- OpenAPI generation of module subscriptions. The subscription in responses is docs/api/schemas/subscription.yaml.
 		     modelsToGenerate takes the file name (subscription), not the mapped one. -->
 		<openapi.subscriptions.spec>${project.basedir}/docs/api/modules/subscriptions.yaml</openapi.subscriptions.spec>
 		<openapi.subscriptions.package>ru.job4j.socialmediaapi.subscriptions.internal.infrastructure.web</openapi.subscriptions.package>
-		<openapi.subscriptions.requests>SubscribeWebRequest</openapi.subscriptions.requests>
 		<openapi.subscriptions.responses>subscription,FollowerWebResponse</openapi.subscriptions.responses>
 		<openapi.subscriptions.inline-names>
-			subscribe_request=SubscribeWebRequest,
 			getFollowers_200_response_inner=FollowerWebResponse
 		</openapi.subscriptions.inline-names>
 		<openapi.subscriptions.model-names>subscription=SubscriptionWebResponse</openapi.subscriptions.model-names>
@@ -106,7 +95,6 @@
 		<openapi.subscriptions.imports>
 			${openapi.common.imports},
 			ApiErrorResponse=ru.job4j.socialmediaapi.shared.web.ApiErrorResponse,
-			SubscribeWebRequest=ru.job4j.socialmediaapi.subscriptions.internal.infrastructure.web.request.SubscribeWebRequest,
 			SubscriptionWebResponse=ru.job4j.socialmediaapi.subscriptions.internal.infrastructure.web.response.SubscriptionWebResponse,
 			FollowerWebResponse=ru.job4j.socialmediaapi.subscriptions.internal.infrastructure.web.response.FollowerWebResponse
 		</openapi.subscriptions.imports>
@@ -434,20 +422,6 @@
 							<modelNameMappings>${openapi.subscriptions.model-names}</modelNameMappings>
 							<schemaMappings>${openapi.subscriptions.schemas}</schemaMappings>
 							<importMappings>${openapi.subscriptions.imports}</importMappings>
-						</configuration>
-					</execution>
-					<execution>
-						<id>subscriptions-requests</id>
-						<goals>
-							<goal>generate</goal>
-						</goals>
-						<configuration>
-							<inputSpec>${openapi.subscriptions.spec}</inputSpec>
-							<modelPackage>${openapi.subscriptions.package}.request</modelPackage>
-							<generateApis>false</generateApis>
-							<modelsToGenerate>${openapi.subscriptions.requests}</modelsToGenerate>
-							<inlineSchemaNameMappings>${openapi.subscriptions.inline-names}</inlineSchemaNameMappings>
-							<modelNameMappings>${openapi.subscriptions.model-names}</modelNameMappings>
 						</configuration>
 					</execution>
 					<execution>

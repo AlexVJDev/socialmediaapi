@@ -65,11 +65,24 @@ public interface FriendshipOfferJpaRepository extends Repository<FriendshipOffer
     Optional<FriendshipOfferEntity> findById(UUID id);
 
     /**
-     * @param id       id заявки
-     * @param toUserId ожидаемый получатель
-     * @return заявка; пусто, если её нет или получатель другой
+     * @param fromUserId отправитель
+     * @param toUserId   получатель
+     * @return заявка в этом направлении в любом статусе, без блокировки; пусто, если её нет
      */
-    Optional<FriendshipOfferEntity> findByIdAndToUserId(UUID id, UUID toUserId);
+    Optional<FriendshipOfferEntity> findByFromUserIdAndToUserId(UUID fromUserId, UUID toUserId);
+
+    /**
+     * @param fromUserId отправитель
+     * @param toUserId   получатель
+     * @return число заявок в этом направлении (0 или 1)
+     */
+    long countByFromUserIdAndToUserId(UUID fromUserId, UUID toUserId);
+
+    /**
+     * @param fromUserId отправитель
+     * @return число заявок, отправленных пользователем
+     */
+    long countByFromUserId(UUID fromUserId);
 
     /**
      * Находит заявку пары в любом направлении и блокирует строку до конца транзакции.

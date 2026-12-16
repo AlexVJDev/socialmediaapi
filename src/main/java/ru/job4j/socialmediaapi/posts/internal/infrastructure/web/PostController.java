@@ -4,11 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import ru.job4j.socialmediaapi.posts.internal.application.model.PostResult;
-import ru.job4j.socialmediaapi.posts.internal.application.usecase.CreatePost;
-import ru.job4j.socialmediaapi.posts.internal.application.usecase.DeletePost;
-import ru.job4j.socialmediaapi.posts.internal.application.usecase.GetPost;
-import ru.job4j.socialmediaapi.posts.internal.application.usecase.GetUserPosts;
-import ru.job4j.socialmediaapi.posts.internal.application.usecase.UpdatePost;
+import ru.job4j.socialmediaapi.posts.internal.application.usecase.PostCreate;
+import ru.job4j.socialmediaapi.posts.internal.application.usecase.PostDelete;
+import ru.job4j.socialmediaapi.posts.internal.application.usecase.PostGet;
+import ru.job4j.socialmediaapi.posts.internal.application.usecase.UserPostsGet;
+import ru.job4j.socialmediaapi.posts.internal.application.usecase.PostUpdate;
 import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.mapper.PostWebMapper;
 import ru.job4j.socialmediaapi.posts.internal.infrastructure.web.request.PostWebRequest;
 import ru.job4j.socialmediaapi.shared.security.CurrentUserProvider;
@@ -37,19 +37,19 @@ public class PostController implements PostApi {
     private static final String POST_PATH = "/api/v1/posts/";
 
     /** Use case that reads a post. */
-    private final GetPost getPost;
+    private final PostGet getPost;
 
     /** Публикует пост. */
-    private final CreatePost createPost;
+    private final PostCreate createPost;
 
     /** Меняет пост. */
-    private final UpdatePost updatePost;
+    private final PostUpdate updatePost;
 
     /** Удаляет пост. */
-    private final DeletePost deletePost;
+    private final PostDelete deletePost;
 
     /** Читает страницу постов пользователя. */
-    private final GetUserPosts getUserPosts;
+    private final UserPostsGet getUserPosts;
 
     /** Текущий пользователь. */
     private final CurrentUserProvider currentUser;

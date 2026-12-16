@@ -1,11 +1,14 @@
 package ru.job4j.socialmediaapi.posts.internal.infrastructure.persistence.adapter;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
+import org.springframework.transaction.support.TransactionTemplate;
 import ru.job4j.socialmediaapi.posts.internal.application.port.PostRepository;
 import ru.job4j.socialmediaapi.posts.internal.application.port.model.CreatePostRequest;
 import ru.job4j.socialmediaapi.posts.internal.application.port.model.DeletePostRequest;
@@ -13,9 +16,10 @@ import ru.job4j.socialmediaapi.posts.internal.application.port.model.FeedPostRes
 import ru.job4j.socialmediaapi.posts.internal.application.port.model.PostResponse;
 import ru.job4j.socialmediaapi.posts.internal.application.port.model.UpdatePostRequest;
 import ru.job4j.socialmediaapi.posts.internal.domain.model.PostStatus;
+import ru.job4j.socialmediaapi.posts.internal.infrastructure.persistence.jpa.PostJpaRepository;
+import ru.job4j.socialmediaapi.posts.internal.infrastructure.persistence.mapper.PostPersistenceMapper;
 import ru.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -32,13 +36,28 @@ class PostPersistenceAdapterTest extends PostgreSqlIntegrationTest {
     /** Fixed time of a later change or deletion. */
     private static final Instant CHANGED_AT = Instant.parse("2026-10-15T12:30:00Z");
 
+    /** Переводит исключения Hibernate в исключения Spring для нативной вставки. */
+    private static final HibernateJpaDialect DIALECT = new HibernateJpaDialect();
+
     /** Repository under test. */
     @Autowired
     private PostRepository repository;
 
-    /** Direct access to the table to check stored data and constraints. */
+    /** JPA-репозиторий таблицы — для чтения строки в любом статусе. */
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private PostJpaRepository jpaRepository;
+
+    /** Преобразует сохранённую строку в модель порта. */
+    @Autowired
+    private PostPersistenceMapper mapper;
+
+    /** Нативная вставка в обход сущности: проверяются ограничения таблицы, которые сущность не пропустит. */
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    /** Транзакция для нативной вставки. */
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Test
     @DisplayName("createPost возвращает сохранённые в БД данные со статусом PUBLISHED")
@@ -219,34 +238,43 @@ class PostPersistenceAdapterTest extends PostgreSqlIntegrationTest {
         );
     }
 
+    /**
+     * Вставляет строку нативным запросом JPA. Ошибка Hibernate переводится в исключение Spring
+     * ({@code DataIntegrityViolationException}), как это делают Spring Data-репозитории.
+     *
+     * @param title  заголовок
+     * @param status статус строкой, в том числе вне {@code PostStatus}
+     */
     private void insert(String title, String status) {
-        jdbcTemplate.update(
-                "INSERT INTO posts (id, author_id, title, content, status, created_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                UUID.randomUUID(), UUID.randomUUID(), title, "Текст", status,
-                Timestamp.from(CREATED_AT), Timestamp.from(CREATED_AT)
-        );
+        try {
+            insertNative(title, status);
+        } catch (RuntimeException e) {
+            RuntimeException translated = DIALECT.translateExceptionIfPossible(e);
+            throw translated != null ? translated : e;
+        }
+    }
+
+    private void insertNative(String title, String status) {
+        transactionTemplate.executeWithoutResult(transaction -> entityManager.createNativeQuery(
+                        "INSERT INTO posts (id, author_id, title, content, status, created_at, updated_at) "
+                                + "VALUES (:id, :authorId, :title, :content, :status, :createdAt, :updatedAt)")
+                .setParameter("id", UUID.randomUUID())
+                .setParameter("authorId", UUID.randomUUID())
+                .setParameter("title", title)
+                .setParameter("content", "Текст")
+                .setParameter("status", status)
+                .setParameter("createdAt", CREATED_AT)
+                .setParameter("updatedAt", CREATED_AT)
+                .executeUpdate());
     }
 
     /**
-     * Reads the post straight from the table, whatever its status.
+     * Reads the post from the table, whatever its status.
      *
      * @param id id of the post
      * @return the stored post
      */
     private PostResponse storedPost(UUID id) {
-        return jdbcTemplate.queryForObject(
-                "SELECT id, author_id, title, content, status, created_at, updated_at FROM posts WHERE id = ?",
-                (resultSet, rowNum) -> new PostResponse(
-                        resultSet.getObject("id", UUID.class),
-                        resultSet.getObject("author_id", UUID.class),
-                        resultSet.getString("title"),
-                        resultSet.getString("content"),
-                        PostStatus.valueOf(resultSet.getString("status")),
-                        resultSet.getTimestamp("created_at").toInstant(),
-                        resultSet.getTimestamp("updated_at").toInstant()
-                ),
-                id
-        );
+        return jpaRepository.findById(id).map(mapper::toResponse).orElseThrow();
     }
 }

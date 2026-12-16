@@ -5,28 +5,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mapstruct.factory.Mappers;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.AcceptFriendshipOfferCommand;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCursorResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferDecisionResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferPageResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.GetFriendshipOfferCommand;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.GetFriendshipOffersCommand;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.RejectFriendshipOfferCommand;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferGetCommand;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOffersGetCommand;
 import ru.job4j.socialmediaapi.friendships.internal.application.port.model.FriendshipOfferDirection;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferDirectionWebRequest;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.FriendshipOfferStatusWebRequest;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.AcceptFriendshipOfferWebRequest;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.RejectFriendshipOfferWebRequest;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.AcceptFriendshipOfferWebResponse;
-import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.RejectFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.CreateFriendshipOfferWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferCursorWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferPageWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendshipOfferWebResponse;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.CreateFriendshipOfferCommand;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.CreateFriendshipOfferResult;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateCommand;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateResult;
 import ru.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 
 import java.time.Instant;
@@ -57,13 +50,13 @@ class FriendshipOfferWebMapperTest {
 
         var command = mapper.toCommand(fromUserId, request);
 
-        assertThat(command).isEqualTo(new CreateFriendshipOfferCommand(fromUserId, request.getToUserId()));
+        assertThat(command).isEqualTo(new FriendshipOfferCreateCommand(fromUserId, request.getToUserId()));
     }
 
     @Test
     @DisplayName("toResponse: доменный статус становится StatusEnum ответа по имени")
     void whenToResponseThenStatusAsName() {
-        var created = new CreateFriendshipOfferResult(
+        var created = new FriendshipOfferCreateResult(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 FriendshipOfferStatus.PENDING, CREATED_AT
         );
@@ -76,65 +69,15 @@ class FriendshipOfferWebMapperTest {
         ));
     }
 
-    @Test
-    @DisplayName("toAcceptCommand / toRejectCommand: id заявки из тела и текущий пользователь переносятся в команду")
-    void whenToDecisionCommandThenCopyIds() {
-        var offerId = UUID.randomUUID();
-        var actorId = UUID.randomUUID();
-
-        assertThat(mapper.toAcceptCommand(actorId, new AcceptFriendshipOfferWebRequest(offerId)))
-                .isEqualTo(new AcceptFriendshipOfferCommand(offerId, actorId));
-        assertThat(mapper.toRejectCommand(actorId, new RejectFriendshipOfferWebRequest(offerId)))
-                .isEqualTo(new RejectFriendshipOfferCommand(offerId, actorId));
-    }
-
-    @Test
-    @DisplayName("toAcceptResponse: decidedAt становится acceptedAt, статус — StatusEnum")
-    void whenToAcceptResponseThenDecidedAtAsAcceptedAt() {
-        var result = decision(FriendshipOfferStatus.ACCEPTED);
-
-        assertThat(mapper.toAcceptResponse(result)).isEqualTo(new AcceptFriendshipOfferWebResponse(
-                result.id(), result.fromUserId(), result.toUserId(),
-                AcceptFriendshipOfferWebResponse.StatusEnum.ACCEPTED, CREATED_AT, DECIDED_AT
-        ));
-    }
-
-    @Test
-    @DisplayName("toRejectResponse: decidedAt становится rejectedAt, статус — StatusEnum")
-    void whenToRejectResponseThenDecidedAtAsRejectedAt() {
-        var result = decision(FriendshipOfferStatus.REJECTED);
-
-        assertThat(mapper.toRejectResponse(result)).isEqualTo(new RejectFriendshipOfferWebResponse(
-                result.id(), result.fromUserId(), result.toUserId(),
-                RejectFriendshipOfferWebResponse.StatusEnum.REJECTED, CREATED_AT, DECIDED_AT
-        ));
-    }
-
     @ParameterizedTest
     @EnumSource(value = FriendshipOfferStatus.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("toResponse create: статус, кроме PENDING, запрещён контрактом — IllegalArgumentException")
     void whenCreateResultNotPendingThenException(FriendshipOfferStatus status) {
-        var created = new CreateFriendshipOfferResult(
+        var created = new FriendshipOfferCreateResult(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), status, CREATED_AT
         );
 
         assertThatThrownBy(() -> mapper.toResponse(created)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = FriendshipOfferStatus.class, names = "ACCEPTED", mode = EnumSource.Mode.EXCLUDE)
-    @DisplayName("toAcceptResponse: статус, кроме ACCEPTED, запрещён контрактом — IllegalArgumentException")
-    void whenAcceptResultNotAcceptedThenException(FriendshipOfferStatus status) {
-        assertThatThrownBy(() -> mapper.toAcceptResponse(decision(status)))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = FriendshipOfferStatus.class, names = "REJECTED", mode = EnumSource.Mode.EXCLUDE)
-    @DisplayName("toRejectResponse: статус, кроме REJECTED, запрещён контрактом — IllegalArgumentException")
-    void whenRejectResultNotRejectedThenException(FriendshipOfferStatus status) {
-        assertThatThrownBy(() -> mapper.toRejectResponse(decision(status)))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -143,10 +86,10 @@ class FriendshipOfferWebMapperTest {
         var id = UUID.randomUUID();
         var userId = UUID.randomUUID();
 
-        assertThat(mapper.toGetCommand(id)).isEqualTo(new GetFriendshipOfferCommand(id));
+        assertThat(mapper.toGetCommand(id)).isEqualTo(new FriendshipOfferGetCommand(id));
         assertThat(mapper.toGetPageCommand(userId, FriendshipOfferDirectionWebRequest.OUTGOING,
                 FriendshipOfferStatusWebRequest.REJECTED, 5, CREATED_AT, id))
-                .isEqualTo(new GetFriendshipOffersCommand(userId, FriendshipOfferDirection.OUTGOING,
+                .isEqualTo(new FriendshipOffersGetCommand(userId, FriendshipOfferDirection.OUTGOING,
                         FriendshipOfferStatus.REJECTED, CREATED_AT, id, 5));
     }
 
@@ -170,11 +113,5 @@ class FriendshipOfferWebMapperTest {
                 new FriendshipOfferCursorWebResponse(CREATED_AT, offer.id())));
         assertThat(last.getOffers()).containsExactly(expectedOffer);
         assertThat(last.getNext()).isNull();
-    }
-
-    private static FriendshipOfferDecisionResult decision(FriendshipOfferStatus status) {
-        return new FriendshipOfferDecisionResult(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), status, CREATED_AT, DECIDED_AT
-        );
     }
 }

@@ -5,7 +5,7 @@ import org.mapstruct.ReportingPolicy;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendCursorResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendPageResult;
 import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendResult;
-import ru.job4j.socialmediaapi.friendships.internal.application.model.GetFriendsCommand;
+import ru.job4j.socialmediaapi.friendships.internal.application.model.FriendsGetCommand;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendCursorWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendPageWebResponse;
 import ru.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendWebResponse;
@@ -29,7 +29,7 @@ public interface FriendshipWebMapper {
      * @param afterId        {@code next.id} предыдущей страницы, {@code null} для первой страницы
      * @return команда сценария
      */
-    GetFriendsCommand toCommand(UUID userId, Integer limit, Instant afterCreatedAt, UUID afterId);
+    FriendsGetCommand toCommand(UUID userId, Integer limit, Instant afterCreatedAt, UUID afterId);
 
     FriendWebResponse toResponse(FriendResult result);
 

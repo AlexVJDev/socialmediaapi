@@ -51,19 +51,9 @@ public interface FriendshipOfferRepository {
      * @param request заявка, решающий пользователь, новый статус и время решения
      * @return заявка с новым статусом; пусто, если заявки нет, пользователь не её получатель
      *         или заявка уже не {@code PENDING} (случаи не различаются: чтобы выбрать ошибку,
-     *         прочитайте заявку через {@link #findByIdAndRecipient})
+     *         прочитайте заявку через {@link #findById})
      */
     Optional<UpdateFriendshipOfferStatusResponse> updateStatusIfPending(UpdateFriendshipOfferStatusRequest request);
-
-    /**
-     * Читает заявку, чтобы выбрать ошибку, после того как {@link #updateStatusIfPending} вернул пусто;
-     * не использовать для решения, писать ли.
-     *
-     * @param offerId     id заявки
-     * @param recipientId ожидаемый получатель заявки
-     * @return заявка; пусто, если заявки нет или её получатель не {@code recipientId}
-     */
-    Optional<FindFriendshipOfferResponse> findByIdAndRecipient(UUID offerId, UUID recipientId);
 
     /**
      * Читает заявку в любом статусе, без блокировки.

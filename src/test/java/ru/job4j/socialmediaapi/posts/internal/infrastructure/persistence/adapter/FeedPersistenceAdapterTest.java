@@ -46,7 +46,7 @@ class FeedPersistenceAdapterTest extends PostgreSqlIntegrationTest {
     @Autowired
     private PostRepository postRepository;
 
-    /** Subscribes and unsubscribes readers (API of the subscriptions module). */
+    /** Subscribes readers (API of the subscriptions module). */
     @Autowired
     private Subscriptions subscriptions;
 
@@ -70,20 +70,6 @@ class FeedPersistenceAdapterTest extends PostgreSqlIntegrationTest {
         subscribe(reader, author);
 
         assertThat(feedIds(reader)).containsExactly(post);
-    }
-
-    @Test
-    @DisplayName("После отписки пост автора исчезает из ленты, сама публикация остаётся")
-    void whenUnsubscribedThenPostDisappearsFromFeed() {
-        var reader = UUID.randomUUID();
-        var author = UUID.randomUUID();
-        var post = post(author, 0);
-        subscribe(reader, author);
-
-        subscriptions.unsubscribe(reader, author);
-
-        assertThat(feedIds(reader)).isEmpty();
-        assertThat(postRepository.findPublishedById(post)).isPresent();
     }
 
     @Test
@@ -312,30 +298,6 @@ class FeedPersistenceAdapterTest extends PostgreSqlIntegrationTest {
         var second = feedRepository.findFeedAfter(reader, first.next().orElseThrow(), 2);
 
         assertThat(ids(second)).containsExactly(posts.get(2), posts.get(3));
-    }
-
-    @Test
-    @DisplayName("Отписка между страницами: посты этого автора дальше не приходят, посты остальных — без пропусков")
-    void whenUnsubscribedBetweenPagesThenNextPagesSkipOnlyThatAuthor() {
-        var reader = UUID.randomUUID();
-        var kept = UUID.randomUUID();
-        var dropped = UUID.randomUUID();
-        var k5 = post(kept, 5);
-        var d4 = post(dropped, 4);
-        var k3 = post(kept, 3);
-        post(dropped, 2);
-        var k1 = post(kept, 1);
-        post(dropped, 0);
-        subscribe(reader, kept);
-        subscribe(reader, dropped);
-        var first = feedRepository.findFeed(reader, 2);
-
-        subscriptions.unsubscribe(reader, dropped);
-        var second = feedRepository.findFeedAfter(reader, first.next().orElseThrow(), 2);
-
-        assertThat(ids(first)).containsExactly(k5, d4);
-        assertThat(ids(second)).containsExactly(k3, k1);
-        assertThat(second.next()).isEmpty();
     }
 
     @Test

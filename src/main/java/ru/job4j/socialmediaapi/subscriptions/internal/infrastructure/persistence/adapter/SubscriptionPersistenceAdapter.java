@@ -2,7 +2,6 @@ package ru.job4j.socialmediaapi.subscriptions.internal.infrastructure.persistenc
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import ru.job4j.socialmediaapi.subscriptions.internal.application.exception.SubscriptionAlreadyExistsException;
 import ru.job4j.socialmediaapi.subscriptions.internal.application.port.SubscriptionRepository;
 import ru.job4j.socialmediaapi.subscriptions.internal.application.port.model.CreateSubscriptionRequest;
 import ru.job4j.socialmediaapi.subscriptions.internal.application.port.model.SubscriptionResponse;
@@ -27,35 +26,9 @@ public class SubscriptionPersistenceAdapter implements SubscriptionRepository {
     /** Преобразует сущности в модели порта. */
     private final SubscriptionPersistenceMapper mapper;
 
-    /**
-     * Вставка пропускает существующую подписку ({@code ON CONFLICT DO NOTHING}) без ошибки PostgreSQL;
-     * пропуск переводится в {@link SubscriptionAlreadyExistsException}.
-     */
-    @Override
-    public SubscriptionResponse createSubscription(CreateSubscriptionRequest request) {
-        return insert(request).orElseThrow(
-                () -> new SubscriptionAlreadyExistsException(request.followerId(), request.followedId(), null)
-        );
-    }
-
     @Override
     public Optional<SubscriptionResponse> createSubscriptionIfAbsent(CreateSubscriptionRequest request) {
         return insert(request);
-    }
-
-    @Override
-    public boolean existsSubscription(UUID followerId, UUID followedId) {
-        return jpaRepository.existsByFollowerIdAndFollowedId(followerId, followedId);
-    }
-
-    @Override
-    public Optional<SubscriptionResponse> findSubscription(UUID followerId, UUID followedId) {
-        return jpaRepository.findByFollowerIdAndFollowedId(followerId, followedId).map(mapper::toResponse);
-    }
-
-    @Override
-    public boolean deleteSubscription(UUID followerId, UUID followedId) {
-        return jpaRepository.deleteSubscription(followerId, followedId) == 1;
     }
 
     @Override
