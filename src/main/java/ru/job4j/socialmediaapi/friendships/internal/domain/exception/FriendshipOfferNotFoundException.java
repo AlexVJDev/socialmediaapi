@@ -3,8 +3,8 @@ package ru.job4j.socialmediaapi.friendships.internal.domain.exception;
 import java.util.UUID;
 
 /**
- * The friendship offer is not found: there is no such offer, or the user who decides it
- * is not its recipient (the offer of someone else is not disclosed).
+ * Заявки в друзья с таким id нет. Если заявка есть, но решение принимает не её получатель, —
+ * {@link FriendshipOfferActorMismatchException}.
  */
 public class FriendshipOfferNotFoundException extends RuntimeException {
 

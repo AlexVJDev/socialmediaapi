@@ -62,6 +62,19 @@ public interface FriendshipJpaRepository extends Repository<FriendshipEntity, UU
     Optional<FriendshipEntity> findById(UUID id);
 
     /**
+     * @param friendshipOfferId заявка, из которой создана дружба
+     * @return число дружб, созданных из этой заявки (0 или 1)
+     */
+    long countByFriendshipOfferId(UUID friendshipOfferId);
+
+    /**
+     * @param firstUserId  первый пользователь пары
+     * @param secondUserId второй пользователь пары
+     * @return число дружб пары в этом порядке пользователей (0 или 1)
+     */
+    long countByFirstUserIdAndSecondUserId(UUID firstUserId, UUID secondUserId);
+
+    /**
      * Первая страница активных друзей пользователя, сначала новые ({@code created_at DESC, id DESC}).
      * Пользователь может быть любой стороной канонической пары, поэтому страница — слияние двух веток;
      * каждая читается по своему индексу ({@code idx_friendships_first_user_page},
