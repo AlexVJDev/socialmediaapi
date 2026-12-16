@@ -4,9 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -22,7 +19,6 @@ import uz.job4j.socialmediaapi.friendships.internal.application.port.model.Updat
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusResponse;
 import uz.job4j.socialmediaapi.friendships.internal.application.service.FriendshipOfferDecisionErrors;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
-import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferNotFoundException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
@@ -34,9 +30,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -139,24 +135,27 @@ class FriendshipOfferAcceptTest {
         verifyNoInteractions(friendshipsRepository, subscriptions);
     }
 
-    @ParameterizedTest
-    @MethodSource("decidedStatusErrors")
-    @DisplayName("Заявка уже решена: исключение по её статусу, дружбы и подписок нет")
-    void whenOfferDecidedThenThrowExceptionOfItsStatus(
-            FriendshipOfferStatus status, Class<? extends RuntimeException> expected
-    ) {
+    @Test
+    @DisplayName("Повтор: заявка уже ACCEPTED — успех без записей, дружбы и подписок не создаётся")
+    void whenOfferAlreadyAcceptedThenSuccessWithoutWrites() {
         when(friendshipOfferRepository.updateStatusIfPending(any())).thenReturn(Optional.empty());
-        when(friendshipOfferRepository.findById(OFFER_ID)).thenReturn(Optional.of(stored(status)));
+        when(friendshipOfferRepository.findById(OFFER_ID))
+                .thenReturn(Optional.of(stored(FriendshipOfferStatus.ACCEPTED)));
 
-        assertThatThrownBy(() -> useCase.accept(command(TO_USER_ID))).isInstanceOf(expected);
+        assertThatCode(() -> useCase.accept(command(TO_USER_ID))).doesNotThrowAnyException();
         verifyNoInteractions(friendshipsRepository, subscriptions);
     }
 
-    private static Stream<Arguments> decidedStatusErrors() {
-        return Stream.of(
-                Arguments.of(FriendshipOfferStatus.ACCEPTED, FriendshipOfferAlreadyAcceptedException.class),
-                Arguments.of(FriendshipOfferStatus.REJECTED, FriendshipOfferAlreadyRejectedException.class)
-        );
+    @Test
+    @DisplayName("Заявка уже REJECTED: FriendshipOfferAlreadyRejectedException, дружбы и подписок нет")
+    void whenOfferRejectedThenThrowAlreadyRejected() {
+        when(friendshipOfferRepository.updateStatusIfPending(any())).thenReturn(Optional.empty());
+        when(friendshipOfferRepository.findById(OFFER_ID))
+                .thenReturn(Optional.of(stored(FriendshipOfferStatus.REJECTED)));
+
+        assertThatThrownBy(() -> useCase.accept(command(TO_USER_ID)))
+                .isInstanceOf(FriendshipOfferAlreadyRejectedException.class);
+        verifyNoInteractions(friendshipsRepository, subscriptions);
     }
 
     private static FindFriendshipOfferResponse stored(FriendshipOfferStatus status) {

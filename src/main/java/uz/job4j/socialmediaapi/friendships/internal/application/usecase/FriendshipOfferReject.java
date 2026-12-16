@@ -9,19 +9,19 @@ import uz.job4j.socialmediaapi.friendships.internal.application.port.model.Updat
 import uz.job4j.socialmediaapi.friendships.internal.application.service.FriendshipOfferDecisionErrors;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
-import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferNotFoundException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * Отклонение заявки в друзья, см. «3. Отклонение заявки» в {@code docs/process/friendship_transitions.puml}.
  *
  * <p>Меняется только статус: дружба не создаётся, подписка отправителя на получателя остаётся.
  * Статус меняется одним условным {@code UPDATE} (заявка ещё {@code PENDING}, действует её получатель):
- * из одновременных решений по одной заявке успешно ровно одно.
+ * из одновременных решений по одной заявке записывает ровно одно; повтор того же решения — успех без записей.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,13 +37,12 @@ public class FriendshipOfferReject {
     private final Clock clock;
 
     /**
-     * Отклоняет заявку в статусе {@code PENDING}.
+     * Отклоняет заявку в статусе {@code PENDING}. Повтор для уже отклонённой заявки — успех без записей.
      *
      * @param command заявка и пользователь, который её отклоняет
      * @throws FriendshipOfferNotFoundException        заявки нет
      * @throws FriendshipOfferActorMismatchException   отклоняет не получатель заявки
      * @throws FriendshipOfferAlreadyAcceptedException заявка уже принята
-     * @throws FriendshipOfferAlreadyRejectedException заявка уже отклонена
      */
     @Transactional
     public void reject(FriendshipOfferRejectCommand command) {
@@ -52,7 +51,11 @@ public class FriendshipOfferReject {
                 command.offerId(), command.actorId(), FriendshipOfferStatus.REJECTED, now
         );
         if (friendshipOfferRepository.updateStatusIfPending(request).isEmpty()) {
-            throw decisionErrors.failure(command.offerId(), command.actorId(), FriendshipOfferStatus.REJECTED, now);
+            Optional<RuntimeException> failure = decisionErrors.failure(
+                    command.offerId(), command.actorId(), FriendshipOfferStatus.REJECTED, now);
+            if (failure.isPresent()) {
+                throw failure.get();
+            }
         }
     }
 }

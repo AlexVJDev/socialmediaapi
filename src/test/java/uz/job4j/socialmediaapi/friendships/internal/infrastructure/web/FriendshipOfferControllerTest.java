@@ -264,14 +264,41 @@ class FriendshipOfferControllerTest extends PostgreSqlIntegrationTest {
         assertThat(subscriptions(recipient, sender)).isOne();
     }
 
+    @Test
+    @DisplayName("Повтор accept: 204 и 204; одна дружба, две подписки; заявка и связи после повтора те же")
+    void whenAcceptTwiceThenNoContentTwiceAndNothingChanged() throws Exception {
+        var sender = UUID.randomUUID();
+        var recipient = UUID.randomUUID();
+        var offerId = friendshipOfferCreate.create(new FriendshipOfferCreateCommand(sender, recipient)).id();
+        decide(ACCEPT, recipient, offerId).andExpect(status().isNoContent());
+        var offerBefore = offers.findById(offerId).orElseThrow();
+        var friendshipBefore = friendshipRepository.findByFriendshipOfferId(offerId).orElseThrow();
+        var forwardBefore = subscriptionRepository.findByFollowerIdAndFollowedId(sender, recipient).orElseThrow();
+        var backBefore = subscriptionRepository.findByFollowerIdAndFollowedId(recipient, sender).orElseThrow();
+
+        decide(ACCEPT, recipient, offerId)
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(offers.findById(offerId).orElseThrow()).usingRecursiveComparison().isEqualTo(offerBefore);
+        assertThat(friendshipRepository.findByFriendshipOfferId(offerId).orElseThrow())
+                .usingRecursiveComparison().isEqualTo(friendshipBefore);
+        assertThat(subscriptionRepository.findByFollowerIdAndFollowedId(sender, recipient).orElseThrow())
+                .usingRecursiveComparison().isEqualTo(forwardBefore);
+        assertThat(subscriptionRepository.findByFollowerIdAndFollowedId(recipient, sender).orElseThrow())
+                .usingRecursiveComparison().isEqualTo(backBefore);
+        assertThat(friendshipRepository.countByFriendshipOfferId(offerId)).isOne();
+        assertThat(subscriptions(sender, recipient)).isOne();
+        assertThat(subscriptions(recipient, sender)).isOne();
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
             "accept отправителем         | NONE   | ACCEPT | SENDER    | 403 | ACCESS_DENIED",
             "reject посторонним          | NONE   | REJECT | STRANGER  | 403 | ACCESS_DENIED",
             "accept несуществующей       | NONE   | ACCEPT | NO_OFFER  | 404 | FRIENDSHIP_OFFER_NOT_FOUND",
-            "accept после accept         | ACCEPT | ACCEPT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_ACCEPTED",
             "reject после accept         | ACCEPT | REJECT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_ACCEPTED",
-            "reject после reject         | REJECT | REJECT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_REJECTED"
+            "accept после reject         | REJECT | ACCEPT | RECIPIENT | 409 | FRIENDSHIP_OFFER_ALREADY_REJECTED"
     })
     @DisplayName("Решение отклонено: 403 / 404 / 409 с кодом и instance, статус заявки не меняется")
     void whenDecisionRefusedThenError(String situation, String before, String action, String actor,

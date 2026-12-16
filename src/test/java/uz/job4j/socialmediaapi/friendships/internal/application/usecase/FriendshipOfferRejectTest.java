@@ -19,6 +19,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -70,5 +71,18 @@ class FriendshipOfferRejectTest {
                 offerId, toUserId, FriendshipOfferStatus.REJECTED, NOW
         ));
         verifyNoInteractions(decisionErrors);
+    }
+
+    @Test
+    @DisplayName("Повтор: заявка уже REJECTED — UPDATE ничего не изменил, ошибки нет, успех без записей")
+    void whenOfferAlreadyRejectedThenSuccess() {
+        var offerId = UUID.randomUUID();
+        var toUserId = UUID.randomUUID();
+        when(friendshipOfferRepository.updateStatusIfPending(any())).thenReturn(Optional.empty());
+        when(decisionErrors.failure(offerId, toUserId, FriendshipOfferStatus.REJECTED, NOW))
+                .thenReturn(Optional.empty());
+
+        assertThatCode(() -> useCase.reject(new FriendshipOfferRejectCommand(offerId, toUserId)))
+                .doesNotThrowAnyException();
     }
 }

@@ -68,6 +68,12 @@ public interface FriendshipJpaRepository extends Repository<FriendshipEntity, UU
     long countByFriendshipOfferId(UUID friendshipOfferId);
 
     /**
+     * @param friendshipOfferId заявка, из которой создана дружба
+     * @return дружба, созданная из этой заявки; пусто, если её нет
+     */
+    Optional<FriendshipEntity> findByFriendshipOfferId(UUID friendshipOfferId);
+
+    /**
      * @param firstUserId  первый пользователь пары
      * @param secondUserId второй пользователь пары
      * @return число дружб пары в этом порядке пользователей (0 или 1)

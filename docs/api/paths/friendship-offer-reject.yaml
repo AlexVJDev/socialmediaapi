@@ -8,7 +8,7 @@ post:
   description: >-
     Действующий пользователь — текущий (заголовок X-User-Id); отклонить заявку может только её получатель.
     Статус меняется одним условным UPDATE (заявка ещё 'PENDING' и действует получатель):
-    из одновременных решений по одной заявке успешно ровно одно, второе получает 409.
+    из одновременных решений по одной заявке записывает ровно одно. Повтор того же решения — 204 без записей.
   requestBody:
     required: true
     content:
@@ -18,8 +18,8 @@ post:
   responses:
     '204':
       description: >-
-        Предложение дружбы отклонено: статус 'REJECTED'. Дружба не создаётся,
-        подписка отправителя на получателя сохраняется
+        Предложение дружбы отклонено или уже было отклонено (повтор): статус 'REJECTED'.
+        Дружба не создаётся, подписка отправителя на получателя сохраняется. Повтор при 'REJECTED' ничего не записывает
     '400':
       description: >-
         Некорректный запрос: отсутствует `offerId` ('VALIDATION_ERROR' с `violations`)
@@ -72,24 +72,15 @@ post:
             code: FRIENDSHIP_OFFER_NOT_FOUND
     '409':
       description: >-
-        По заявке уже принято решение: её статус 'ACCEPTED' или 'REJECTED', в том числе при повторном запросе.
-        Данные не меняются
+        Заявка уже принята ('ACCEPTED'): отклонить её нельзя. Данные не меняются
       content:
         application/problem+json:
           schema:
             $ref: '../schemas/api-error-response.yaml'
-          examples:
-            accepted:
-              value:
-                status: 409
-                detail: Предложение дружбы уже принято
-                instance: /api/v1/friendship-offer/reject
-                code: FRIENDSHIP_OFFER_ALREADY_ACCEPTED
-            rejected:
-              value:
-                status: 409
-                detail: Предложение дружбы уже отклонено
-                instance: /api/v1/friendship-offer/reject
-                code: FRIENDSHIP_OFFER_ALREADY_REJECTED
+          example:
+            status: 409
+            detail: Предложение дружбы уже принято
+            instance: /api/v1/friendship-offer/reject
+            code: FRIENDSHIP_OFFER_ALREADY_ACCEPTED
     '500':
       $ref: '../responses/internal-error.yaml'

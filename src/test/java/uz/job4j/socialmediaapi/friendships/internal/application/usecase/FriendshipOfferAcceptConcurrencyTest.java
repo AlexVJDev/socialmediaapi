@@ -6,7 +6,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferAcceptCommand;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateCommand;
-import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipJpaRepository;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendshipOfferJpaRepository;
@@ -51,7 +50,7 @@ class FriendshipOfferAcceptConcurrencyTest extends PostgreSqlIntegrationTest {
     private SubscriptionJpaRepository subscriptionRepository;
 
     @RepeatedTest(10)
-    @DisplayName("Два accept одновременно: один успех, второй — FriendshipOfferAlreadyAcceptedException; "
+    @DisplayName("Два accept одновременно: оба успешны (второй — повтор без записей); "
             + "в БД ACCEPTED, одна дружба и по одной подписке в каждую сторону")
     void whenTwoAcceptsConcurrentlyThenOneFriendship() throws Exception {
         var sender = UUID.randomUUID();
@@ -86,8 +85,8 @@ class FriendshipOfferAcceptConcurrencyTest extends PostgreSqlIntegrationTest {
             executor.shutdownNow();
         }
 
-        assertThat(successes).isOne();
-        assertThat(errors).singleElement().isInstanceOf(FriendshipOfferAlreadyAcceptedException.class);
+        assertThat(errors).isEmpty();
+        assertThat(successes).isEqualTo(THREADS);
         assertThat(offerRepository.findById(offerId).orElseThrow().getStatus())
                 .isEqualTo(FriendshipOfferStatus.ACCEPTED);
         assertThat(friendshipRepository.countByFriendshipOfferId(offerId)).isOne();

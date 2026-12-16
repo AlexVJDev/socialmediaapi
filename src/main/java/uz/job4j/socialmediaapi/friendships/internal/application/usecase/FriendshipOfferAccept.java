@@ -11,7 +11,6 @@ import uz.job4j.socialmediaapi.friendships.internal.application.port.model.Updat
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusResponse;
 import uz.job4j.socialmediaapi.friendships.internal.application.service.FriendshipOfferDecisionErrors;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
-import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferNotFoundException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.Friendship;
@@ -20,6 +19,7 @@ import uz.job4j.socialmediaapi.subscriptions.api.Subscriptions;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * Принятие заявки в друзья, см. «2. Принятие заявки» в {@code docs/process/friendship_transitions.puml}.
@@ -28,8 +28,9 @@ import java.time.Instant;
  * со ссылкой на заявку и обе направленные подписки. Ошибка любой записи откатывает все изменения вызова.
  *
  * <p>Статус меняется одним условным {@code UPDATE} (заявка ещё {@code PENDING}, действует её получатель),
- * без предварительного чтения: из одновременных решений по одной заявке успешно ровно одно.
- * Если {@code UPDATE} ничего не изменил, ошибку выбирает {@link FriendshipOfferDecisionErrors}.
+ * без предварительного чтения: из одновременных решений по одной заявке записывает ровно одно.
+ * Если {@code UPDATE} ничего не изменил, {@link FriendshipOfferDecisionErrors} отличает повтор того же решения
+ * (успех без записей) от ошибки.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,11 +57,11 @@ public class FriendshipOfferAccept {
     /**
      * Принимает заявку в статусе {@code PENDING}: дружба и взаимные подписки создаются атомарно.
      * Подписка отправителя на получателя обычно уже есть (создана вместе с заявкой) и остаётся той же записью.
+     * Повтор для уже принятой заявки — успех без записей: дружба и подписки не меняются.
      *
      * @param command заявка и пользователь, который её принимает
      * @throws FriendshipOfferNotFoundException        заявки нет
      * @throws FriendshipOfferActorMismatchException   принимает не получатель заявки
-     * @throws FriendshipOfferAlreadyAcceptedException заявка уже принята
      * @throws FriendshipOfferAlreadyRejectedException заявка уже отклонена
      */
     @Transactional
@@ -69,9 +70,17 @@ public class FriendshipOfferAccept {
         UpdateFriendshipOfferStatusRequest request = new UpdateFriendshipOfferStatusRequest(
                 command.offerId(), command.actorId(), FriendshipOfferStatus.ACCEPTED, now
         );
-        UpdateFriendshipOfferStatusResponse accepted = friendshipOfferRepository.updateStatusIfPending(request)
-                .orElseThrow(() -> decisionErrors.failure(
-                        command.offerId(), command.actorId(), FriendshipOfferStatus.ACCEPTED, now));
+        Optional<UpdateFriendshipOfferStatusResponse> updated =
+                friendshipOfferRepository.updateStatusIfPending(request);
+        if (updated.isEmpty()) {
+            Optional<RuntimeException> failure = decisionErrors.failure(
+                    command.offerId(), command.actorId(), FriendshipOfferStatus.ACCEPTED, now);
+            if (failure.isPresent()) {
+                throw failure.get();
+            }
+            return;
+        }
+        UpdateFriendshipOfferStatusResponse accepted = updated.get();
         Friendship friendship = Friendship.between(accepted.fromUserId(), accepted.toUserId(), accepted.id(), now);
         friendshipsRepository.createFriendship(friendshipMapper.toRequest(friendship));
         subscriptions.subscribeIfAbsent(accepted.fromUserId(), accepted.toUserId(), now);

@@ -19,6 +19,8 @@ import java.util.UUID;
 /**
  * Выбор ошибки для решения по заявке (принять или отклонить), когда условный {@code UPDATE}
  * ({@code PENDING} и действует получатель) не изменил ни одной строки. Заявка читается только для выбора ошибки.
+ * Сначала проверяется участник (заявка есть, действует получатель), затем состояние: повтор того же решения —
+ * не ошибка (команды идемпотентны), противоположное решение — ошибка по статусу заявки.
  */
 @Component
 @RequiredArgsConstructor
@@ -32,24 +34,29 @@ public class FriendshipOfferDecisionErrors {
 
     /**
      * Какой статус даёт какую ошибку — правило домена: решение повторяется на доменной заявке.
+     * Заявка уже в статусе {@code target} — повтор того же решения: ошибки нет, сценарий завершается без записей.
      *
      * @param offerId заявка, по которой не удалось принять решение
      * @param actorId пользователь, который принимал решение
      * @param target  статус, в который переводили заявку ({@code ACCEPTED} или {@code REJECTED})
      * @param now     время попытки
-     * @return ошибка, которую нужно бросить: {@link FriendshipOfferNotFoundException} — заявки нет,
+     * @return пусто — заявка уже в статусе {@code target} (повтор решения); иначе ошибка, которую нужно бросить:
+     *         {@link FriendshipOfferNotFoundException} — заявки нет,
      *         {@link FriendshipOfferActorMismatchException} — решает не получатель,
      *         {@link FriendshipOfferAlreadyAcceptedException} / {@link FriendshipOfferAlreadyRejectedException} —
-     *         решение уже принято; {@link IllegalStateException}, если заявка всё ещё {@code PENDING}
+     *         уже принято противоположное решение; {@link IllegalStateException}, если заявка всё ещё {@code PENDING}
      *         у этого получателя — после пустого условного {@code UPDATE} так быть не может
      */
-    public RuntimeException failure(UUID offerId, UUID actorId, FriendshipOfferStatus target, Instant now) {
+    public Optional<RuntimeException> failure(UUID offerId, UUID actorId, FriendshipOfferStatus target, Instant now) {
         Optional<FindFriendshipOfferResponse> stored = friendshipOfferRepository.findById(offerId);
         if (stored.isEmpty()) {
-            return new FriendshipOfferNotFoundException(offerId);
+            return Optional.of(new FriendshipOfferNotFoundException(offerId));
         }
         if (!stored.get().toUserId().equals(actorId)) {
-            return new FriendshipOfferActorMismatchException(offerId, actorId);
+            return Optional.of(new FriendshipOfferActorMismatchException(offerId, actorId));
+        }
+        if (stored.get().status() == target) {
+            return Optional.empty();
         }
         FriendshipOffer offer = mapper.toDomain(stored.get());
         try {
@@ -59,8 +66,8 @@ public class FriendshipOfferDecisionErrors {
                 offer.reject(now);
             }
         } catch (FriendshipOfferAlreadyAcceptedException | FriendshipOfferAlreadyRejectedException e) {
-            return e;
+            return Optional.of(e);
         }
-        return new IllegalStateException("Offer %s is PENDING, but was not decided".formatted(offerId));
+        return Optional.of(new IllegalStateException("Offer %s is PENDING, but was not decided".formatted(offerId)));
     }
 }
