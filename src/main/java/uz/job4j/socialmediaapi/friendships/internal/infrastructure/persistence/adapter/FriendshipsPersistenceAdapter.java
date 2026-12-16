@@ -6,6 +6,7 @@ import uz.job4j.socialmediaapi.friendships.internal.application.exception.Friend
 import uz.job4j.socialmediaapi.friendships.internal.application.port.FriendshipsRepository;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipResponse;
+import uz.job4j.socialmediaapi.friendships.internal.application.port.model.DeleteFriendshipRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendCursor;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendPageResponse;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.persistence.jpa.FriendView;
@@ -49,6 +50,11 @@ public class FriendshipsPersistenceAdapter implements FriendshipsRepository {
             throw new FriendshipAlreadyExistsException(request.firstUserId(), request.secondUserId(), null);
         }
         return mapper.toResponse(jpaRepository.findById(request.id()).orElseThrow());
+    }
+
+    @Override
+    public boolean deleteFriendship(DeleteFriendshipRequest request) {
+        return jpaRepository.deleteByPair(request.firstUserId(), request.secondUserId()) == 1;
     }
 
     @Override

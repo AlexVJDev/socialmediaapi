@@ -56,6 +56,24 @@ public interface FriendshipJpaRepository extends Repository<FriendshipEntity, UU
     );
 
     /**
+     * Удаляет дружбу пары в каноническом порядке.
+     *
+     * @param firstUserId  первый пользователь пары
+     * @param secondUserId второй пользователь пары
+     * @return число удалённых строк: 1 или 0
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            DELETE FROM FriendshipEntity f
+            WHERE f.firstUserId = :firstUserId AND f.secondUserId = :secondUserId
+            """)
+    int deleteByPair(
+            @Param("firstUserId") UUID firstUserId,
+            @Param("secondUserId") UUID secondUserId
+    );
+
+    /**
      * @param id id дружбы
      * @return дружба; пусто, если её нет
      */

@@ -6,20 +6,24 @@ import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendCurs
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendPageResult;
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendResult;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipRequest;
+import uz.job4j.socialmediaapi.friendships.internal.application.port.model.DeleteFriendshipRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FindFriendResponse;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendCursor;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendPageResponse;
+import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendPair;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.Friendship;
 
 import java.util.Optional;
 
 import static org.mapstruct.MappingConstants.ComponentModel.SPRING;
 
-/** Доменная дружба → запрос порта {@code FriendshipsRepository}; страница друзей порта → результат. */
+/** Доменная дружба и пара → запросы порта {@code FriendshipsRepository}; страница друзей порта → результат. */
 @Mapper(componentModel = SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface FriendshipApplicationMapper {
 
     CreateFriendshipRequest toRequest(Friendship friendship);
+
+    DeleteFriendshipRequest toDeleteRequest(FriendPair pair);
 
     FriendResult toResult(FindFriendResponse response);
 

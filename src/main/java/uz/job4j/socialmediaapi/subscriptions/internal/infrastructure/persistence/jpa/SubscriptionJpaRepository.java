@@ -50,6 +50,24 @@ public interface SubscriptionJpaRepository extends Repository<SubscriptionEntity
     );
 
     /**
+     * Удаляет подписку в одном направлении.
+     *
+     * @param followerId подписчик
+     * @param followedId пользователь, на которого подписались
+     * @return число удалённых строк: 1 или 0
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            DELETE FROM SubscriptionEntity s
+            WHERE s.followerId = :followerId AND s.followedId = :followedId
+            """)
+    int deleteSubscription(
+            @Param("followerId") UUID followerId,
+            @Param("followedId") UUID followedId
+    );
+
+    /**
      * @param id id подписки
      * @return подписка; пусто, если её нет
      */

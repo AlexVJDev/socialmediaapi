@@ -25,4 +25,15 @@ public interface Subscriptions {
      *         {@code false} if it already existed
      */
     boolean subscribeIfAbsent(UUID followerId, UUID followedId, Instant createdAt);
+
+    /**
+     * Removes the subscription of the follower to the followed user. The subscription
+     * of the opposite direction is kept. Runs in the caller's transaction.
+     *
+     * @param followerId user who unsubscribes
+     * @param followedId user being unsubscribed from
+     * @return {@code true} if the subscription existed and was removed,
+     *         {@code false} if there was nothing to remove
+     */
+    boolean unsubscribe(UUID followerId, UUID followedId);
 }

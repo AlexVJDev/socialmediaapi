@@ -1,0 +1,41 @@
+delete:
+  tags:
+    - Friendship
+  summary: Удалить пользователя из друзей
+  operationId: removeFriend
+  security:
+    - userIdHeader: []
+  description: >-
+    Действующий пользователь — текущий (заголовок X-User-Id). В одной транзакции удаляется дружба пары
+    и, только если она была, подписка текущего пользователя на `friendId`. Подписка `friendId` на текущего
+    пользователя и принятая заявка (`ACCEPTED`) остаются. Если дружбы нет (повтор, одновременное удаление,
+    `friendId` равен текущему пользователю) — тоже `204` без изменений.
+  parameters:
+    - name: friendId
+      in: path
+      required: true
+      description: Идентификатор удаляемого друга
+      schema:
+        type: string
+        format: uuid
+      example: 7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b
+  responses:
+    '204':
+      description: >-
+        Друг удалён или дружбы уже не было. Обратная подписка и заявка не меняются;
+        удалённые связи не восстанавливаются ни повтором создания, ни повтором принятия заявки
+    '400':
+      description: Идентификатор друга не является UUID
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../schemas/api-error-response.yaml'
+          example:
+            status: 400
+            detail: Некорректное тело или параметры запроса
+            instance: /api/v1/friendships/abc
+            code: VALIDATION_ERROR
+    '401':
+      $ref: '../responses/unauthorized.yaml'
+    '500':
+      $ref: '../responses/internal-error.yaml'

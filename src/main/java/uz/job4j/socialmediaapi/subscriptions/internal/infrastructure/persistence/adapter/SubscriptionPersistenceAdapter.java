@@ -32,6 +32,11 @@ public class SubscriptionPersistenceAdapter implements SubscriptionRepository {
     }
 
     @Override
+    public boolean deleteSubscription(UUID followerId, UUID followedId) {
+        return jpaRepository.deleteSubscription(followerId, followedId) == 1;
+    }
+
+    @Override
     public List<SubscriptionResponse> findByFollower(UUID followerId) {
         return mapper.toResponses(jpaRepository.findByFollowerIdOrderByCreatedAtDescIdDesc(followerId));
     }

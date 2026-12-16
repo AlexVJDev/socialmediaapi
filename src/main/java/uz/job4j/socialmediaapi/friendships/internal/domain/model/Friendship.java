@@ -57,17 +57,31 @@ public record Friendship(
      * @throws IllegalArgumentException the users are the same
      */
     public static Friendship between(UUID userA, UUID userB, UUID friendshipOfferId, Instant now) {
-        Objects.requireNonNull(userA, "userA");
-        Objects.requireNonNull(userB, "userB");
-        boolean aFirst = compareAsPostgres(userA, userB) < 0;
+        FriendPair pair = pairOf(userA, userB);
         return new Friendship(
                 UUID.randomUUID(),
-                aFirst ? userA : userB,
-                aFirst ? userB : userA,
+                pair.firstUserId(),
+                pair.secondUserId(),
                 friendshipOfferId,
                 FriendshipStatus.ACTIVE,
                 now
         );
+    }
+
+    /**
+     * Orders two users as a friendship stores them, whatever order they are passed in.
+     * The same user twice gives a pair no stored friendship can have.
+     *
+     * @param userA one user of the pair
+     * @param userB the other user of the pair
+     * @return the pair in canonical order
+     */
+    public static FriendPair pairOf(UUID userA, UUID userB) {
+        Objects.requireNonNull(userA, "userA");
+        Objects.requireNonNull(userB, "userB");
+        return compareAsPostgres(userA, userB) <= 0
+                ? new FriendPair(userA, userB)
+                : new FriendPair(userB, userA);
     }
 
     /**

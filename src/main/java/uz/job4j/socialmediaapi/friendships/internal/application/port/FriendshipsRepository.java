@@ -3,6 +3,7 @@ package uz.job4j.socialmediaapi.friendships.internal.application.port;
 import uz.job4j.socialmediaapi.friendships.internal.application.exception.FriendshipAlreadyExistsException;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipResponse;
+import uz.job4j.socialmediaapi.friendships.internal.application.port.model.DeleteFriendshipRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendCursor;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendPageResponse;
 
@@ -26,6 +27,16 @@ public interface FriendshipsRepository {
     CreateFriendshipResponse createFriendship(
             CreateFriendshipRequest request
     );
+
+    /**
+     * Удаляет дружбу пары. Пары без дружбы (в том числе пользователь с самим собой) ничего не затрагивают.
+     * Строка удаляется физически; одновременное удаление той же пары ждёт блокировку строки
+     * и затем получает {@code false}.
+     *
+     * @param request пара в каноническом порядке
+     * @return {@code true} — дружба была и удалена, {@code false} — дружбы не было
+     */
+    boolean deleteFriendship(DeleteFriendshipRequest request);
 
     /**
      * Первая страница активных дружб {@code userId}, сначала новые ({@code created_at DESC, id DESC}).

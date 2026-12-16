@@ -17,6 +17,8 @@ paths:
     $ref: '../paths/friendship-offer-reject.yaml'
   /api/v1/friendships:
     $ref: '../paths/friends-get.yaml'
+  /api/v1/friendships/{friendId}:
+    $ref: '../paths/friendship-delete.yaml'
 components:
   securitySchemes:
     userIdHeader:

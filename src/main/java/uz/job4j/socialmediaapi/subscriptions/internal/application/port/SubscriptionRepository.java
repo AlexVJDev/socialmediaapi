@@ -22,6 +22,17 @@ public interface SubscriptionRepository {
     );
 
     /**
+     * Removes the subscription of the follower to the followed user. The subscription
+     * of the opposite direction is kept. Runs in the caller's transaction.
+     *
+     * @param followerId user who unsubscribes
+     * @param followedId user being unsubscribed from
+     * @return {@code true} if the subscription existed and was removed,
+     *         {@code false} if there was nothing to remove
+     */
+    boolean deleteSubscription(UUID followerId, UUID followedId);
+
+    /**
      * Subscriptions of the follower: the users the follower is subscribed to, newest first
      * ({@code created_at DESC, id DESC}).
      *
