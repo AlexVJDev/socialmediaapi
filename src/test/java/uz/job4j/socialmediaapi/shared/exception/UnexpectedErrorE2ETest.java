@@ -46,7 +46,7 @@ class UnexpectedErrorE2ETest extends PostgreSqlIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance")
+        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance", "requestId")
                 .isEqualTo(new ApiErrorResponse(500, "Внутренняя ошибка сервера", ApiErrorCode.INTERNAL_ERROR));
     }
 }

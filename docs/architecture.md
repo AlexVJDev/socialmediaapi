@@ -280,10 +280,10 @@ MapStruct-мапперы лежат в `mapper/` своего слоя или а
 | Пакет | Содержимое |
 | --- | --- |
 | `shared.config` | Сквозная техническая конфигурация (`ClockConfiguration` — бин `Clock`, UTC) |
-| `shared.web` | Общее тело ошибки: `ApiProblems` строит Spring `ProblemDetail` с `code` из `ApiErrorCode` |
+| `shared.web` | Общее тело ошибки: `ApiProblems` строит Spring `ProblemDetail` с `code` из `ApiErrorCode`, `RequestIdProblemAdvice` добавляет в него `requestId` |
 | `shared.security` | Текущий пользователь `CurrentUserProvider` (`HeaderCurrentUserProvider` — из заголовка `X-User-Id`); не определён — `UnauthenticatedException` → `401 UNAUTHORIZED` |
 | `shared.exception` | Общий обработчик ошибок `GlobalExceptionHandler`: непредвиденная `DataIntegrityViolationException` → `500 INTERNAL_ERROR` |
-| `shared.logging` | Id HTTP-запроса `RequestIdFilter`: заголовок ответа `X-Request-Id` и поле `request_id` в записях лога (MDC) |
+| `shared.logging` | Id HTTP-запроса `RequestIdFilter`: принимает корректный `X-Request-Id` клиента или создаёт UUID; id — в заголовке ответа, атрибуте запроса и поле `request_id` записей лога (MDC) |
 
 В `shared` запрещены модели хранения, репозитории, контроллеры, задания по расписанию,
 бизнес-порты и их адаптеры. Такой код оформляется отдельным модулем.

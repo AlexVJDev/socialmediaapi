@@ -75,6 +75,41 @@ class FriendshipOfferLogE2ETest extends PostgreSqlIntegrationTest {
                 "friendship_offer_rejected", "reject_friendship_offer", otherUserId, otherOfferId);
     }
 
+    @Test
+    @DisplayName("X-Request-Id клиента: корректный принимается, короткий заменяется UUID; "
+            + "заголовок, тело и лог совпадают")
+    void whenClientSendsRequestIdThenSameIdInHeaderBodyAndLog(CapturedOutput output) {
+        var accepted = offerToSelf("client-req-0001");
+        assertThat(accepted.getHeaders().getFirst(RequestIdFilter.HEADER)).isEqualTo("client-req-0001");
+        expectSameIdInBodyAndLog(output, accepted);
+
+        var replaced = offerToSelf("abc");
+        var generated = replaced.getHeaders().getFirst(RequestIdFilter.HEADER);
+        assertThat(generated).isNotNull();
+        assertThat(UUID.fromString(generated)).hasToString(generated);
+        expectSameIdInBodyAndLog(output, replaced);
+    }
+
+    private ResponseEntity<String> offerToSelf(String requestId) {
+        var userId = UUID.randomUUID();
+        var headers = new HttpHeaders();
+        headers.set("X-User-Id", userId.toString());
+        headers.set(RequestIdFilter.HEADER, requestId);
+        var response = restTemplate.postForEntity(BASE + "/create",
+                new HttpEntity<>(new CreateFriendshipOfferWebRequest(userId), headers), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        return response;
+    }
+
+    private static void expectSameIdInBodyAndLog(CapturedOutput output, ResponseEntity<String> response) {
+        var requestId = response.getHeaders().getFirst(RequestIdFilter.HEADER);
+        expectField(JSON.readTree(response.getBody()), "requestId", requestId);
+        var failure = event(output, response);
+        expectField(failure, RequestIdFilter.MDC_KEY, requestId);
+        expectField(failure, "event", "friendship_offer_failed");
+        expectField(failure, "code", "FRIENDSHIP_OFFER_TO_SELF");
+    }
+
     private ResponseEntity<String> create(UUID fromUserId, UUID toUserId) {
         var response = post("/create", fromUserId, new CreateFriendshipOfferWebRequest(toUserId));
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);

@@ -82,9 +82,10 @@ class FriendshipOfferE2ETest extends PostgreSqlIntegrationTest {
 
     /**
      * Поля тела, которые сравнение не учитывает: {@code title} и {@code instance} заполняет Spring,
+     * {@code requestId} у каждого запроса свой (проверяет {@code FriendshipOfferLogE2ETest}),
      * {@code violations} проверяет {@code FriendshipOfferControllerTest}.
      */
-    private static final String[] IGNORED_FIELDS = {"title", "instance", "violations"};
+    private static final String[] IGNORED_FIELDS = {"title", "instance", "requestId", "violations"};
 
     /** HTTP-клиент, привязанный к случайному порту запущенного приложения. */
     @Autowired

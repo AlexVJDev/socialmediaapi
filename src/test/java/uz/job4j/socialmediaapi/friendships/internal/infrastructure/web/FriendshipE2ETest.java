@@ -74,7 +74,7 @@ class FriendshipE2ETest extends PostgreSqlIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance")
+        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance", "requestId")
                 .isEqualTo(new ApiErrorResponse(400, "Некорректное тело или параметры запроса",
                         ApiErrorCode.VALIDATION_ERROR));
     }
@@ -87,6 +87,7 @@ class FriendshipE2ETest extends PostgreSqlIntegrationTest {
         var offer = restTemplate.postForEntity(OFFERS + "/create",
                 asUser(alice, new CreateFriendshipOfferWebRequest(boris)), CreateFriendshipOfferWebResponse.class);
         assertThat(offer.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assert offer.getBody() != null;
         var offerId = offer.getBody().getId();
         var accept = restTemplate.postForEntity(OFFERS + "/accept",
                 asUser(boris, new DecideFriendshipOfferWebRequest(offerId)), Void.class);

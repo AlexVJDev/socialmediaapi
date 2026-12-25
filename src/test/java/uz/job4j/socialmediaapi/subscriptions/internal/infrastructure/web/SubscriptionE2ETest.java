@@ -66,7 +66,7 @@ class SubscriptionE2ETest extends PostgreSqlIntegrationTest {
         var response = call(HttpMethod.PUT, user, user, ApiErrorResponse.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance")
+        assertThat(response.getBody()).usingRecursiveComparison().ignoringFields("title", "instance", "requestId")
                 .isEqualTo(new ApiErrorResponse(409, "Нельзя подписаться на самого себя",
                         ApiErrorCode.SELF_SUBSCRIPTION));
         assertThat(subscriptionRepository.countByFollowerId(user)).isZero();

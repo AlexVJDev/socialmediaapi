@@ -1,7 +1,7 @@
 type: object
 description: >-
   Тело ответа с ошибкой (application/problem+json, RFC 9457). Сервер отвечает Spring `ProblemDetail`:
-  `code` и `violations` — дополнительные свойства верхнего уровня. Поле `type` RFC 9457 не передаётся
+  `code`, `requestId` и `violations` — дополнительные свойства верхнего уровня. Поле `type` RFC 9457 не передаётся
   (означает `about:blank`). `code` есть во всех ответах с ошибкой, описанных в контракте; штатные ответы
   Spring, которых в контракте нет (`405`, `415`, неизвестный URL), приходят без `code`
 required: [status, detail, code]
@@ -26,6 +26,11 @@ properties:
     example: /api/v1/friendship-offer/create
   code:
     $ref: './api-error-code.yaml'
+  requestId:
+    type: string
+    description: >-
+      Идентификатор запроса, тот же, что в заголовке ответа `X-Request-Id`; по нему поддержка находит запрос в журнале
+    example: client-req-0001
   violations:
     type: array
     description: >-
