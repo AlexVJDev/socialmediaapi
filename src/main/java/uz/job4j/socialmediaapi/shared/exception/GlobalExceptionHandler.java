@@ -1,6 +1,8 @@
 package uz.job4j.socialmediaapi.shared.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
@@ -45,12 +47,19 @@ import java.util.List;
  * или {@code Accept}, …) отвечает {@link ResponseEntityExceptionHandler} своим статусом и телом Spring
  * {@code ProblemDetail}; иначе {@link #handleUnexpected(Exception)} превратил бы их в {@code 500}.
  */
+@NullMarked
 @RestControllerAdvice
 @Order()
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** Logs unexpected errors that are hidden from the client. */
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * Сообщение записи о любом непредвиденном сбое: одно и то же, чтобы искать такие записи по имени.
+     * Текст исключения остаётся в {@code stack_trace}.
+     */
+    private static final String UNEXPECTED_ERROR = "unexpected_error";
 
     /**
      * Порядок {@code violations}: Bean Validation отдаёт нарушения из {@code Set} в произвольном порядке,
@@ -69,7 +78,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR и {@code violations}
      */
     @Override
-    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+    protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<ApiErrorViolation> violations = exception.getBindingResult().getFieldErrors().stream()
                 .map(GlobalExceptionHandler::violation)
@@ -85,7 +94,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @Override
-    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+    protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return validationError(exception, headers, status, request);
     }
@@ -96,7 +105,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @Override
-    protected ResponseEntity<Object> handleMissingServletRequestParameter(
+    protected @Nullable ResponseEntity<Object> handleMissingServletRequestParameter(
             MissingServletRequestParameterException exception, HttpHeaders headers, HttpStatusCode status,
             WebRequest request) {
         return validationError(exception, headers, status, request);
@@ -109,7 +118,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @Override
-    protected ResponseEntity<Object> handleTypeMismatch(
+    protected @Nullable ResponseEntity<Object> handleTypeMismatch(
             TypeMismatchException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return validationError(exception, headers, status, request);
     }
@@ -121,7 +130,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @Override
-    protected ResponseEntity<Object> handleMissingPathVariable(
+    protected @Nullable ResponseEntity<Object> handleMissingPathVariable(
             MissingPathVariableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return validationError(exception, headers, HttpStatus.BAD_REQUEST, request);
     }
@@ -131,22 +140,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * на сгенерированных {@code *Api}-интерфейсах, поэтому приходит не {@code HandlerMethodValidationException},
      * а {@link ConstraintViolationException}.
      *
-     * @param exception нарушение ограничения параметра метода контроллера
      * @return {@code 400} с телом ошибки VALIDATION_ERROR
      */
     @ExceptionHandler(ConstraintViolationException.class)
-    public ProblemDetail handleConstraintViolation(ConstraintViolationException exception) {
+    public ProblemDetail handleConstraintViolation() {
         return ApiProblems.validationProblem(List.of());
     }
 
     /**
-     * Пользователь, выполняющий запрос, не определён. Это не ошибка приложения, в лог не пишется.
+     * Пользователь, выполняющий запрос, не определён
+     * (исключение бросает {@link uz.job4j.socialmediaapi.shared.security.CurrentUserProvider}).
+     * Это не ошибка приложения, в лог не пишется.
      *
-     * @param exception брошено {@link uz.job4j.socialmediaapi.shared.security.CurrentUserProvider}
      * @return {@code 401} с телом ошибки UNAUTHORIZED
      */
     @ExceptionHandler(UnauthenticatedException.class)
-    public ProblemDetail handleUnauthenticated(UnauthenticatedException exception) {
+    public ProblemDetail handleUnauthenticated() {
         return ApiProblems.problem(HttpStatus.UNAUTHORIZED, ApiProblems.UNAUTHORIZED, ApiErrorCode.UNAUTHORIZED);
     }
 
@@ -160,8 +169,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException exception) {
-        LOG.error("Unexpected database constraint violation: {}",
-                exception.getMostSpecificCause().getMessage(), exception);
+        LOG.error(UNEXPECTED_ERROR, exception);
         return internalError();
     }
 
@@ -174,7 +182,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception exception) {
-        LOG.error("Unexpected error: {}", exception.getMessage(), exception);
+        LOG.error(UNEXPECTED_ERROR, exception);
         return internalError();
     }
 
@@ -189,7 +197,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @param request   текущий запрос
      * @return {@code 400} с телом ошибки VALIDATION_ERROR без {@code violations}
      */
-    private ResponseEntity<Object> validationError(
+    private @Nullable ResponseEntity<Object> validationError(
             Exception exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return handleExceptionInternal(exception, ApiProblems.validationProblem(List.of()), headers, status, request);
     }
@@ -216,7 +224,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @param constraint имя аннотации ограничения ({@code FieldError.getCode()}), может быть {@code null}
      * @return безопасное сообщение для клиента
      */
-    private static String violationMessage(String constraint) {
+    private static String violationMessage(@Nullable String constraint) {
         if (constraint == null) {
             return "Недопустимое значение";
         }

@@ -9,6 +9,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.HandlerMethod;
 import uz.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import uz.job4j.socialmediaapi.shared.web.ApiProblems;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
@@ -30,13 +31,28 @@ import java.util.List;
  * параметр отсутствует, неверного типа или вне диапазона) здесь не обрабатываются: на них отвечает
  * {@code GlobalExceptionHandler}. Исключение — нечитаемое тело, см. {@link #handleUnreadableBody}.
  * Тело ошибки — {@code ProblemDetail} с {@code code} из {@code ApiErrorCode} (см. {@link ApiProblems}).
+ * <p>
+ * Каждый прикладной отказ пишется в лог один раз, на уровне WARN, с тем же машинным кодом, что и в ответе
+ * (см. {@link #logFailure(HandlerMethod, String, ApiErrorCode)}). Ошибки запроса ({@code 400}) не логируются.
  */
 @RestControllerAdvice(assignableTypes = FriendshipOfferController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class FriendshipOfferExceptionHandler {
 
-    /** Логирует дубликат, статус которого не удалось прочитать. */
+    /** Логирует прикладные отказы. */
     private static final Logger LOG = LoggerFactory.getLogger(FriendshipOfferExceptionHandler.class);
+
+    /** Имя события отказа в логе. */
+    private static final String FAILED_EVENT = "friendship_offer_failed";
+
+    /** {@code result}: отказ из-за текущего состояния заявки. */
+    private static final String CONFLICT = "conflict";
+
+    /** {@code result}: действие запрещено этому пользователю. */
+    private static final String DENIED = "denied";
+
+    /** {@code result}: заявки нет. */
+    private static final String MISSING = "not_found";
 
     /** {@code detail} ошибки FRIENDSHIP_OFFER_TO_SELF. */
     private static final String TO_SELF = "Нельзя предложить дружбу самому себе.";
@@ -63,10 +79,12 @@ public class FriendshipOfferExceptionHandler {
      * Заявка самому себе ({@code toUserId} = {@code X-User-Id}): запрос прочитан и корректен,
      * но противоречит правилу заявок.
      *
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_TO_SELF
      */
     @ExceptionHandler(FriendshipOfferToSelfException.class)
-    public ProblemDetail handleToSelf() {
+    public ProblemDetail handleToSelf(HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, DENIED, ApiErrorCode.FRIENDSHIP_OFFER_TO_SELF);
         return ApiProblems.problem(HttpStatus.CONFLICT, TO_SELF, ApiErrorCode.FRIENDSHIP_OFFER_TO_SELF);
     }
 
@@ -105,40 +123,48 @@ public class FriendshipOfferExceptionHandler {
      * Повторная или встречная заявка, пока заявка пары ждёт решения:
      * ничего не изменилось.
      *
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 200} с телом FRIENDSHIP_OFFER_ALREADY_PENDING
      */
     @ExceptionHandler(FriendshipOfferAlreadyPendingException.class)
-    public ProblemDetail handleAlreadyPending() {
+    public ProblemDetail handleAlreadyPending(HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, CONFLICT, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_PENDING);
         return ApiProblems.problem(HttpStatus.OK, ALREADY_PENDING, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_PENDING);
     }
 
     /**
      * Решение по заявке (принять или отклонить) принимает не её получатель.
      *
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 403} с телом ошибки ACCESS_DENIED
      */
     @ExceptionHandler(FriendshipOfferActorMismatchException.class)
-    public ProblemDetail handleActorMismatch() {
+    public ProblemDetail handleActorMismatch(HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, DENIED, ApiErrorCode.ACCESS_DENIED);
         return ApiProblems.problem(HttpStatus.FORBIDDEN, ACCESS_DENIED, ApiErrorCode.ACCESS_DENIED);
     }
 
     /**
      * Чтение несуществующей заявки или решение по ней.
      *
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 404} с телом ошибки FRIENDSHIP_OFFER_NOT_FOUND
      */
     @ExceptionHandler(FriendshipOfferNotFoundException.class)
-    public ProblemDetail handleNotFound() {
+    public ProblemDetail handleNotFound(HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, MISSING, ApiErrorCode.FRIENDSHIP_OFFER_NOT_FOUND);
         return ApiProblems.problem(HttpStatus.NOT_FOUND, NOT_FOUND, ApiErrorCode.FRIENDSHIP_OFFER_NOT_FOUND);
     }
 
     /**
      * Заявка уже принята: повторная или встречная заявка, решение по принятой заявке.
      *
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_ACCEPTED
      */
     @ExceptionHandler(FriendshipOfferAlreadyAcceptedException.class)
-    public ProblemDetail handleAlreadyAccepted() {
+    public ProblemDetail handleAlreadyAccepted(HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, CONFLICT, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_ACCEPTED);
         return ApiProblems.problem(
                 HttpStatus.CONFLICT, ALREADY_ACCEPTED, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_ACCEPTED);
     }
@@ -146,10 +172,12 @@ public class FriendshipOfferExceptionHandler {
     /**
      * Заявка уже отклонена: повторная или встречная заявка, решение по отклонённой заявке.
      *
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_REJECTED
      */
     @ExceptionHandler(FriendshipOfferAlreadyRejectedException.class)
-    public ProblemDetail handleAlreadyRejected() {
+    public ProblemDetail handleAlreadyRejected(HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, CONFLICT, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_REJECTED);
         return ApiProblems.problem(
                 HttpStatus.CONFLICT, ALREADY_REJECTED, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_REJECTED);
     }
@@ -158,15 +186,57 @@ public class FriendshipOfferExceptionHandler {
      * Сервис пробрасывает дубликат, только если существующую заявку не удалось прочитать
      * после нарушения уникального ключа (см. {@code FriendshipOfferCreate}): заявка есть,
      * но её статус неизвестен, поэтому клиент получает конфликт: заявка пары уже существует.
-     * Случай логируется, потому что его не должно быть.
+     * Такого быть не должно, поэтому в лог пишется и исключение.
      *
-     * @param exception дубликат, о котором сообщило хранилище
+     * @param exception     дубликат, о котором сообщило хранилище
+     * @param handlerMethod вызванный метод контроллера
      * @return {@code 409} с телом ошибки FRIENDSHIP_OFFER_ALREADY_EXISTS
      */
     @ExceptionHandler(FriendshipOfferAlreadyExistsException.class)
-    public ProblemDetail handleAlreadyExists(FriendshipOfferAlreadyExistsException exception) {
-        LOG.warn("Friendship offer already exists but its status could not be read: {}",
-                exception.getMessage(), exception);
+    public ProblemDetail handleAlreadyExists(
+            FriendshipOfferAlreadyExistsException exception, HandlerMethod handlerMethod) {
+        logFailure(handlerMethod, CONFLICT, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_EXISTS, exception);
         return ApiProblems.problem(HttpStatus.CONFLICT, ALREADY_EXISTS, ApiErrorCode.FRIENDSHIP_OFFER_ALREADY_EXISTS);
+    }
+
+    /**
+     * Пишет отказ без исключения: это ожидаемый исход, stack trace не нужен.
+     *
+     * @param handlerMethod вызванный метод контроллера
+     * @param result        чем закончилась операция
+     * @param code          машинный код из ответа клиенту
+     */
+    private static void logFailure(HandlerMethod handlerMethod, String result, ApiErrorCode code) {
+        logFailure(handlerMethod, result, code, null);
+    }
+
+    /**
+     * @param cause исключение для {@code stack_trace} или {@code null}
+     */
+    private static void logFailure(HandlerMethod handlerMethod, String result, ApiErrorCode code, Throwable cause) {
+        LOG.atWarn()
+                .addKeyValue("event", FAILED_EVENT)
+                .addKeyValue("operation", operation(handlerMethod))
+                .addKeyValue("result", result)
+                .addKeyValue("code", code.getValue())
+                .setCause(cause)
+                .log(FAILED_EVENT);
+    }
+
+    /**
+     * Одно исключение приходит из разных операций, поэтому операция определяется по методу контроллера.
+     *
+     * @param handlerMethod вызванный метод контроллера
+     * @return имя операции в логе; у неизвестного метода — его имя
+     */
+    private static String operation(HandlerMethod handlerMethod) {
+        String method = handlerMethod.getMethod().getName();
+        return switch (method) {
+            case "createFriendshipOffer" -> "create_friendship_offer";
+            case "acceptFriendshipOffer" -> "accept_friendship_offer";
+            case "rejectFriendshipOffer" -> "reject_friendship_offer";
+            case "getFriendshipOffer" -> "get_friendship_offer";
+            default -> method;
+        };
     }
 }

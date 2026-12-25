@@ -18,6 +18,7 @@ import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FindF
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusResponse;
 import uz.job4j.socialmediaapi.friendships.internal.application.service.FriendshipOfferDecisionErrors;
+import uz.job4j.socialmediaapi.friendships.internal.application.service.ProcessLog;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyRejectedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferNotFoundException;
@@ -70,6 +71,10 @@ class FriendshipOfferAcceptTest {
     @Mock
     private Subscriptions subscriptions;
 
+    /** Подменённый журнал процесса. */
+    @Mock
+    private ProcessLog processLog;
+
     /** Проверяемый сценарий. */
     private FriendshipOfferAccept useCase;
 
@@ -82,7 +87,8 @@ class FriendshipOfferAcceptTest {
                 new FriendshipOfferDecisionErrors(
                         friendshipOfferRepository, Mappers.getMapper(FriendshipOfferApplicationMapper.class)),
                 Mappers.getMapper(FriendshipApplicationMapper.class),
-                Clock.fixed(NOW, ZoneOffset.UTC)
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                processLog
         );
     }
 

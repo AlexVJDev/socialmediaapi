@@ -18,6 +18,7 @@ import uz.job4j.socialmediaapi.friendships.internal.application.port.FriendshipO
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferResponse;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FindFriendshipOfferResponse;
+import uz.job4j.socialmediaapi.friendships.internal.application.service.ProcessLog;
 import uz.job4j.socialmediaapi.subscriptions.api.Subscriptions;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
@@ -62,6 +63,10 @@ class FriendshipOfferCreateTest {
     @Mock
     private Subscriptions subscriptions;
 
+    /** Mocked process log. */
+    @Mock
+    private ProcessLog processLog;
+
     /** Use case under test. */
     private FriendshipOfferCreate useCase;
 
@@ -71,7 +76,8 @@ class FriendshipOfferCreateTest {
                 friendshipOfferRepository,
                 subscriptions,
                 Mappers.getMapper(FriendshipOfferApplicationMapper.class),
-                Clock.fixed(NOW, ZoneOffset.UTC)
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                processLog
         );
     }
 

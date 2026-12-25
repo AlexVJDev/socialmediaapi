@@ -11,6 +11,7 @@ import uz.job4j.socialmediaapi.friendships.internal.application.port.FriendshipO
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusResponse;
 import uz.job4j.socialmediaapi.friendships.internal.application.service.FriendshipOfferDecisionErrors;
+import uz.job4j.socialmediaapi.friendships.internal.application.service.ProcessLog;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOfferStatus;
 
 import java.time.Clock;
@@ -43,6 +44,10 @@ class FriendshipOfferRejectTest {
     @Mock
     private FriendshipOfferDecisionErrors decisionErrors;
 
+    /** Подменённый журнал процесса. */
+    @Mock
+    private ProcessLog processLog;
+
     /** Проверяемый сценарий. */
     private FriendshipOfferReject useCase;
 
@@ -50,7 +55,8 @@ class FriendshipOfferRejectTest {
     void setUp() {
         useCase = new FriendshipOfferReject(friendshipOfferRepository,
                 decisionErrors,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                processLog);
     }
 
     @Test

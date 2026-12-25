@@ -7,6 +7,7 @@ import uz.job4j.socialmediaapi.friendships.internal.application.model.Friendship
 import uz.job4j.socialmediaapi.friendships.internal.application.port.FriendshipOfferRepository;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.UpdateFriendshipOfferStatusRequest;
 import uz.job4j.socialmediaapi.friendships.internal.application.service.FriendshipOfferDecisionErrors;
+import uz.job4j.socialmediaapi.friendships.internal.application.service.ProcessLog;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferActorMismatchException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferNotFoundException;
@@ -22,6 +23,8 @@ import java.util.Optional;
  * <p>Меняется только статус: дружба не создаётся, подписка отправителя на получателя остаётся.
  * Статус меняется одним условным {@code UPDATE} (заявка ещё {@code PENDING}, действует её получатель):
  * из одновременных решений по одной заявке записывает ровно одно; повтор того же решения — успех без записей.
+ *
+ * <p>После фиксации транзакции в журнал пишется событие об отклонении ({@link ProcessLog}); повтор его не пишет.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,6 +38,9 @@ public class FriendshipOfferReject {
 
     /** Источник времени решения. */
     private final Clock clock;
+
+    /** Пишет событие процесса после фиксации транзакции. */
+    private final ProcessLog processLog;
 
     /**
      * Отклоняет заявку в статусе {@code PENDING}. Повтор для уже отклонённой заявки — успех без записей.
@@ -56,6 +62,8 @@ public class FriendshipOfferReject {
             if (failure.isPresent()) {
                 throw failure.get();
             }
+            return;
         }
+        processLog.rejected(command.actorId(), command.offerId());
     }
 }

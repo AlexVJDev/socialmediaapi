@@ -8,6 +8,7 @@ import uz.job4j.socialmediaapi.friendships.internal.application.model.Friendship
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendshipOfferCreateResult;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.FriendshipOfferRepository;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.CreateFriendshipOfferResponse;
+import uz.job4j.socialmediaapi.friendships.internal.application.service.ProcessLog;
 import uz.job4j.socialmediaapi.subscriptions.api.Subscriptions;
 import uz.job4j.socialmediaapi.friendships.internal.domain.model.FriendshipOffer;
 import uz.job4j.socialmediaapi.friendships.internal.domain.exception.FriendshipOfferAlreadyAcceptedException;
@@ -32,6 +33,8 @@ import java.time.Clock;
  *
  * <p>Правила новой заявки (id заданы, не самому себе, {@code PENDING}) проверяет {@link FriendshipOffer#create}
  * до обращения к БД.
+ *
+ * <p>После фиксации транзакции в журнал пишется событие о создании заявки ({@link ProcessLog}).
  */
 @Service
 @RequiredArgsConstructor
@@ -48,6 +51,9 @@ public class FriendshipOfferCreate {
 
     /** Источник времени создания заявок и подписок. */
     private final Clock clock;
+
+    /** Пишет событие процесса после фиксации транзакции. */
+    private final ProcessLog processLog;
 
     /**
      * Создаёт заявку в друзья в статусе {@code PENDING} и подписывает отправителя на получателя,
@@ -71,6 +77,7 @@ public class FriendshipOfferCreate {
             throw alreadyExistsError(offer, e);
         }
         subscriptions.subscribeIfAbsent(offer.fromUserId(), offer.toUserId(), offer.createdAt());
+        processLog.created(created.fromUserId(), created.id());
         return mapper.toResult(created);
     }
 
