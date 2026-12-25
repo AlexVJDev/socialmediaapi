@@ -17,13 +17,16 @@ import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.C
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.DecideFriendshipOfferWebRequest;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.CreateFriendshipOfferWebResponse;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendPageWebResponse;
+import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.response.FriendWebResponse;
 import uz.job4j.socialmediaapi.shared.web.ApiErrorCode;
 import uz.job4j.socialmediaapi.shared.web.ApiErrorResponse;
 import uz.job4j.socialmediaapi.subscriptions.internal.infrastructure.persistence.jpa.SubscriptionJpaRepository;
 import uz.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -84,14 +87,7 @@ class FriendshipE2ETest extends PostgreSqlIntegrationTest {
     void whenRemoveFriendThenFriendshipAndOwnSubscriptionDeleted() {
         var alice = UUID.randomUUID();
         var boris = UUID.randomUUID();
-        var offer = restTemplate.postForEntity(OFFERS + "/create",
-                asUser(alice, new CreateFriendshipOfferWebRequest(boris)), CreateFriendshipOfferWebResponse.class);
-        assertThat(offer.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assert offer.getBody() != null;
-        var offerId = offer.getBody().getId();
-        var accept = restTemplate.postForEntity(OFFERS + "/accept",
-                asUser(boris, new DecideFriendshipOfferWebRequest(offerId)), Void.class);
-        assertThat(accept.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        var offerId = makeFriends(alice, boris);
         assertThat(friendshipRepository.countByFriendshipOfferId(offerId)).isEqualTo(1);
 
         var response = restTemplate.exchange(FRIENDS + "/{friendId}", HttpMethod.DELETE,
@@ -103,6 +99,48 @@ class FriendshipE2ETest extends PostgreSqlIntegrationTest {
         assertThat(subscriptionRepository.countByFollowerIdAndFollowedId(boris, alice)).isEqualTo(1);
         assertThat(offerRepository.findById(offerId)).get()
                 .extracting("status").isEqualTo(FriendshipOfferStatus.ACCEPTED);
+    }
+
+    /**
+     * Дружба хранится один раз в каноническом порядке, поэтому список читается для каждой стороны пары.
+     * Порядок строк UUID совпадает с порядком {@code uuid} в PostgreSQL, в отличие от {@link UUID#compareTo}.
+     */
+    @Test
+    @DisplayName("После принятия заявки друг виден обоим участникам пары")
+    void whenAcceptedThenBothSidesSeeFriend() {
+        var users = Stream.of(UUID.randomUUID(), UUID.randomUUID())
+                .sorted(Comparator.comparing(UUID::toString))
+                .toList();
+        var firstUser = users.get(0);
+        var secondUser = users.get(1);
+
+        makeFriends(firstUser, secondUser);
+
+        assertThat(friendIds(firstUser)).as("друзья first_user_id").containsExactly(secondUser);
+        assertThat(friendIds(secondUser)).as("друзья second_user_id").containsExactly(firstUser);
+    }
+
+    /**
+     * @param sender   отправитель заявки
+     * @param receiver получатель, который её принимает
+     * @return id принятой заявки
+     */
+    private UUID makeFriends(UUID sender, UUID receiver) {
+        var offer = restTemplate.postForEntity(OFFERS + "/create",
+                asUser(sender, new CreateFriendshipOfferWebRequest(receiver)), CreateFriendshipOfferWebResponse.class);
+        assertThat(offer.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assert offer.getBody() != null;
+        var offerId = offer.getBody().getId();
+        var accept = restTemplate.postForEntity(OFFERS + "/accept",
+                asUser(receiver, new DecideFriendshipOfferWebRequest(offerId)), Void.class);
+        assertThat(accept.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        return offerId;
+    }
+
+    private List<UUID> friendIds(UUID userId) {
+        return getPage(userId).getFriends().stream()
+                .map(FriendWebResponse::getUserId)
+                .toList();
     }
 
     private FriendPageWebResponse getPage(UUID userId) {
