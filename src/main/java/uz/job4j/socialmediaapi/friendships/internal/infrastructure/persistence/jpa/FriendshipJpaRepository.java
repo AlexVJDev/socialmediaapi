@@ -109,17 +109,9 @@ public interface FriendshipJpaRepository extends Repository<FriendshipEntity, UU
      * @return друзья пользователя
      */
     @Query(value = """
-            (SELECT id, second_user_id AS friend_id, created_at
-             FROM friendships
-             WHERE first_user_id = :userId AND status = 'ACTIVE'
-             ORDER BY created_at DESC, id DESC
-             LIMIT :limit)
-            UNION ALL
-            (SELECT id, first_user_id AS friend_id, created_at
-             FROM friendships
-             WHERE second_user_id = :userId AND status = 'ACTIVE'
-             ORDER BY created_at DESC, id DESC
-             LIMIT :limit)
+            SELECT id, second_user_id AS friend_id, created_at
+            FROM friendships
+            WHERE first_user_id = :userId AND status = 'ACTIVE'
             ORDER BY created_at DESC, id DESC
             LIMIT :limit
             """, nativeQuery = true)
@@ -138,19 +130,10 @@ public interface FriendshipJpaRepository extends Repository<FriendshipEntity, UU
      * @return друзья пользователя после курсора
      */
     @Query(value = """
-            (SELECT id, second_user_id AS friend_id, created_at
-             FROM friendships
-             WHERE first_user_id = :userId AND status = 'ACTIVE'
-               AND (created_at, id) < (:afterCreatedAt, :afterId)
-             ORDER BY created_at DESC, id DESC
-             LIMIT :limit)
-            UNION ALL
-            (SELECT id, first_user_id AS friend_id, created_at
-             FROM friendships
-             WHERE second_user_id = :userId AND status = 'ACTIVE'
-               AND (created_at, id) < (:afterCreatedAt, :afterId)
-             ORDER BY created_at DESC, id DESC
-             LIMIT :limit)
+            SELECT id, second_user_id AS friend_id, created_at
+            FROM friendships
+            WHERE first_user_id = :userId AND status = 'ACTIVE'
+              AND (created_at, id) < (:afterCreatedAt, :afterId)
             ORDER BY created_at DESC, id DESC
             LIMIT :limit
             """, nativeQuery = true)
