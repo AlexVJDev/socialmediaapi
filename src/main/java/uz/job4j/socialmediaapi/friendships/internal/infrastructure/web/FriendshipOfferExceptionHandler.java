@@ -211,7 +211,12 @@ public class FriendshipOfferExceptionHandler {
     }
 
     /**
-     * @param cause исключение для {@code stack_trace} или {@code null}
+     * Пишет отказ, при необходимости — с исключением.
+     *
+     * @param handlerMethod вызванный метод контроллера
+     * @param result        чем закончилась операция
+     * @param code          машинный код из ответа клиенту
+     * @param cause         исключение для {@code stack_trace} или {@code null}
      */
     private static void logFailure(HandlerMethod handlerMethod, String result, ApiErrorCode code, Throwable cause) {
         LOG.atWarn()

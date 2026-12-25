@@ -49,13 +49,17 @@ class FriendshipOfferExceptionHandlerTest {
                 409, "Нельзя предложить дружбу самому себе.", "FRIENDSHIP_OFFER_TO_SELF");
     }
 
-    /** Метод контроллера, который создаёт заявку. */
+    /**
+     * @return метод контроллера, который создаёт заявку
+     */
     private static HandlerMethod createMethod() throws NoSuchMethodException {
         return new HandlerMethod(mock(FriendshipOfferController.class),
                 "createFriendshipOffer", CreateFriendshipOfferWebRequest.class);
     }
 
-    /** Метод контроллера, который читает одну заявку. */
+    /**
+     * @return метод контроллера, который читает одну заявку
+     */
     private static HandlerMethod getMethod() throws NoSuchMethodException {
         return new HandlerMethod(mock(FriendshipOfferController.class), "getFriendshipOffer", UUID.class);
     }

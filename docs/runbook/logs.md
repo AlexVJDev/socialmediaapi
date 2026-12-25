@@ -33,6 +33,19 @@
 {service="social-media-api"} |= "<request_id>" | json | request_id="<request_id>"
 ```
 
+### Дошёл ли запрос до приложения и чем закончился?
+Метод, путь, статус ответа и длительность (`duration_ms`). Бизнес-результат смотреть в отдельном событии.
+```logql
+{service="social-media-api"} |= "<request_id>" | json | request_id="<request_id>" | event="http_request_completed"
+```
+
+### Что вернул список друзей пользователя?
+`user_id` — чьи друзья прочитаны, `result_count` — сколько друзей на странице. Поле `after_id` есть только
+у второй и следующих страниц.
+```logql
+{service="social-media-api"} |= "<user_id>" | json | event="friends_listed" | user_id="<user_id>"
+```
+
 ### Как проходило принятие заявок в друзья?
 Успешные принятия и отказы вместе.
 ```logql

@@ -16,16 +16,20 @@ import tools.jackson.databind.json.JsonMapper;
 import uz.job4j.socialmediaapi.E2ETest;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.CreateFriendshipOfferWebRequest;
 import uz.job4j.socialmediaapi.friendships.internal.infrastructure.web.request.DecideFriendshipOfferWebRequest;
+import uz.job4j.socialmediaapi.shared.logging.HttpAccessLogFilter;
 import uz.job4j.socialmediaapi.shared.logging.RequestIdFilter;
 import uz.job4j.socialmediaapi.support.PostgreSqlIntegrationTest;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * E2E-тест структурных логов процесса заявки: по {@code X-Request-Id} из ответа в консоли находится
- * ровно одна JSON-запись события с этим {@code request_id}.
+ * ровно одна JSON-запись события с этим {@code request_id}; отдельно — запись об итоге HTTP-запроса.
  */
 @E2ETest
 @ExtendWith(OutputCaptureExtension.class)
@@ -34,6 +38,9 @@ class FriendshipOfferLogE2ETest extends PostgreSqlIntegrationTest {
 
     /** Базовый URL эндпоинтов заявок в друзья. */
     private static final String BASE = "/api/v1/friendship-offer";
+
+    /** URL списка друзей. */
+    private static final String FRIENDS = "/api/v1/friendships";
 
     /** Читает JSON-записи лога и тело созданной заявки. */
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -90,6 +97,34 @@ class FriendshipOfferLogE2ETest extends PostgreSqlIntegrationTest {
         expectSameIdInBodyAndLog(output, replaced);
     }
 
+    @Test
+    @DisplayName("Чтение друзей: friends_listed с числом друзей и итог HTTP-запроса с одним request_id")
+    void whenFriendsReadThenListedAndHttpResultLogged(CapturedOutput output) {
+        var fromUserId = UUID.randomUUID();
+        var toUserId = UUID.randomUUID();
+        decide("/accept", toUserId, offerId(create(fromUserId, toUserId)));
+
+        var response = restTemplate.getForEntity(
+                FRIENDS + "?userId={userId}&limit=5", String.class, toUserId);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        var listed = event(output, response);
+        expectField(listed, "level", "INFO");
+        expectField(listed, "event", "friends_listed");
+        expectField(listed, "operation", "list_friends");
+        expectField(listed, "result", "success");
+        expectField(listed, "user_id", toUserId.toString());
+        assertThat(listed.path("limit").asInt()).isEqualTo(5);
+        assertThat(listed.path("result_count").asInt()).isEqualTo(1);
+        assertThat(listed.has("after_id")).isFalse();
+
+        var http = httpResult(output, response);
+        expectField(http, "method", "GET");
+        expectField(http, "path", FRIENDS);
+        assertThat(http.path("status").asInt()).isEqualTo(200);
+        assertThat(http.has("duration_ms")).isTrue();
+    }
+
     private ResponseEntity<String> offerToSelf(String requestId) {
         var userId = UUID.randomUUID();
         var headers = new HttpHeaders();
@@ -133,19 +168,49 @@ class FriendshipOfferLogE2ETest extends PostgreSqlIntegrationTest {
     /**
      * @param output   вывод консоли с начала теста
      * @param response ответ, по заголовку которого ищется запись
-     * @return единственная запись этого запроса, у которой есть поле {@code event}
+     * @return единственная запись события процесса у этого запроса; итог HTTP-запроса не учитывается
      */
     private static JsonNode event(CapturedOutput output, ResponseEntity<?> response) {
+        var events = entries(output, response).stream()
+                .filter(entry -> !isHttpResult(entry))
+                .toList();
+        assertThat(events).hasSize(1);
+        return events.getFirst();
+    }
+
+    /**
+     * Итог HTTP-запроса пишется после отправки ответа, поэтому запись нужно дождаться.
+     *
+     * @param output   вывод консоли с начала теста
+     * @param response ответ, по заголовку которого ищется запись
+     * @return единственная запись об итоге этого запроса
+     */
+    private static JsonNode httpResult(CapturedOutput output, ResponseEntity<?> response) {
+        return await().atMost(Duration.ofSeconds(5)).until(
+                () -> entries(output, response).stream()
+                        .filter(FriendshipOfferLogE2ETest::isHttpResult)
+                        .toList(),
+                found -> found.size() == 1).getFirst();
+    }
+
+    private static boolean isHttpResult(JsonNode entry) {
+        return HttpAccessLogFilter.EVENT.equals(entry.path("event").asString());
+    }
+
+    /**
+     * @param output   вывод консоли с начала теста
+     * @param response ответ, по заголовку которого ищется запись
+     * @return все записи запроса, у которых есть поле {@code event}
+     */
+    private static List<JsonNode> entries(CapturedOutput output, ResponseEntity<?> response) {
         var requestId = response.getHeaders().getFirst(RequestIdFilter.HEADER);
         assertThat(requestId).isNotBlank();
-        var events = output.getOut().lines()
-                .filter(line -> line.startsWith("{") && line.contains(requestId))
+        return output.getOut().lines()
+                .filter(line -> line.startsWith("{") && line.endsWith("}") && line.contains(requestId))
                 .map(JSON::readTree)
                 .filter(entry -> requestId.equals(entry.path(RequestIdFilter.MDC_KEY).asString()))
                 .filter(entry -> entry.has("event"))
                 .toList();
-        assertThat(events).hasSize(1);
-        return events.getFirst();
     }
 
     private static void expectSuccess(JsonNode entry, String event, String operation, UUID actorId, UUID offerId) {

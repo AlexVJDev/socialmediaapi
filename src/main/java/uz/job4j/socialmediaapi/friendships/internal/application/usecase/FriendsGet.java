@@ -9,12 +9,14 @@ import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendPage
 import uz.job4j.socialmediaapi.friendships.internal.application.model.FriendsGetCommand;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.FriendshipsRepository;
 import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendCursor;
+import uz.job4j.socialmediaapi.friendships.internal.application.port.model.FriendPageResponse;
+import uz.job4j.socialmediaapi.friendships.internal.application.service.ProcessLog;
 
 /**
  * Чтение страницы друзей пользователя: активные дружбы, где пользователь — любая сторона,
  * сначала новые ({@code created_at DESC, id DESC} дружбы). Страницы читаются по курсору,
  * как лента: без {@code OFFSET}, каждая страница стоит одинаково на любой глубине.
- * Список публичный: читатель не проверяется.
+ * Список публичный: читатель не проверяется. Каждая прочитанная страница пишется в журнал ({@link ProcessLog}).
  */
 @Service
 @RequiredArgsConstructor
@@ -29,6 +31,9 @@ public class FriendsGet {
     /** Преобразует страницу порта в результат. */
     private final FriendshipApplicationMapper mapper;
 
+    /** Пишет событие о прочитанной странице. */
+    private final ProcessLog processLog;
+
     /**
      * @param command пользователь, курсор предыдущей страницы (для первой — нет) и размер страницы
      * @return страница; её {@code next} — {@code null}, если друзей больше нет
@@ -40,10 +45,16 @@ public class FriendsGet {
         if ((command.afterCreatedAt() == null) != (command.afterId() == null)) {
             throw new IncompleteFriendCursorException();
         }
+        FriendPageResult page = mapper.toResult(findPage(command));
+        processLog.friendsListed(command.userId(), command.limit(), command.afterId(), page.friends().size());
+        return page;
+    }
+
+    private FriendPageResponse findPage(FriendsGetCommand command) {
         if (command.afterId() == null) {
-            return mapper.toResult(friendshipsRepository.findFriendsPage(command.userId(), command.limit()));
+            return friendshipsRepository.findFriendsPage(command.userId(), command.limit());
         }
         FriendCursor after = new FriendCursor(command.afterCreatedAt(), command.afterId());
-        return mapper.toResult(friendshipsRepository.findFriendsPageAfter(command.userId(), after, command.limit()));
+        return friendshipsRepository.findFriendsPageAfter(command.userId(), after, command.limit());
     }
 }
