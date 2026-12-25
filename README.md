@@ -220,6 +220,37 @@ Stop:
 Ctrl + C
 ```
 
+## Logs in Grafana
+
+The application writes JSON logs to `logs/social-media-api.log`; Grafana Alloy sends them to Loki, Grafana shows them.
+
+1. Set `GRAFANA_ADMIN_PASSWORD` in `.env` and start the log stand together with the database:
+   ```shell
+   docker compose -f compose.yaml -f compose.logging.yaml up -d
+   ```
+2. Start the application from the project root (the path of the log file is relative). `SQL_LOG_LEVEL=debug` is
+   optional: it adds the SQL queries to the log.
+   ```shell
+   SQL_LOG_LEVEL=debug ./mvnw spring-boot:run
+   ```
+3. Open http://localhost:3000 (user `admin`, the password from `.env`) → **Explore** → data source **Loki** →
+   editor mode **Code**, choose the time range and press **Run query**.
+
+### Example: all records of one request
+
+Copy the id from the response header `X-Request-Id` (in an error body it is also the field `requestId`) and run:
+```logql
+{service="social-media-api"} |= "08efdde8-c67b-4d54-a591-ff617ffe7cf6"
+```
+
+[Open this query in Grafana](http://localhost:3000/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22loki%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22loki%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22direction%22%3A%22backward%22%2C%22expr%22%3A%22%7Bservice%3D%5C%22social-media-api%5C%22%7D%20%7C%3D%20%5C%2208efdde8-c67b-4d54-a591-ff617ffe7cf6%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-3h%22%2C%22to%22%3A%22now%22%7D%7D%7D)
+(the last 3 hours). The id is only an example: replace it in the query with your own.
+
+More queries: [docs/runbook/logs.md](docs/runbook/logs.md). Logs are kept for 72 hours.
+
+To stop the stand, run the same `docker compose` command with `down`. `down -v` also deletes the logs
+**and the database**.
+
 ## Reading posts and the feed
 
 Two read-only endpoints of the `posts` module (contract:

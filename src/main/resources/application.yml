@@ -30,11 +30,16 @@ spring:
 logging:
   level:
     org.hibernate.SQL: ${SQL_LOG_LEVEL:info}
-  # Console log is JSON (Spring Boot built-in logstash format): one object per line, MDC and key-value pairs
-  # become top-level fields. Every record also has the field service.
+  # The file is read by Grafana Alloy (compose.logging.yaml). The path is relative: start the application from
+  # the project root. Spring Boot rotates the file by size.
+  file:
+    name: logs/social-media-api.log
+  # Console and file logs are JSON (Spring Boot built-in logstash format): one object per line, MDC and key-value
+  # pairs become top-level fields. Every record also has the field service.
   structured:
     format:
       console: logstash
+      file: logstash
     json:
       rename:
         "[@timestamp]": timestamp

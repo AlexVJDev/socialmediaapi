@@ -1,0 +1,5 @@
+# Overrides for tests only: classpath:/config/ has priority over the main application.yml, which still applies.
+# Records of the tests must not get into logs/, which Grafana Alloy sends to Loki.
+logging:
+  file:
+    name: target/test-logs/social-media-api.log

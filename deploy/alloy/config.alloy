@@ -1,0 +1,47 @@
+// logs/social-media-api.log of the application -> Loki.
+
+local.file_match "app" {
+	path_targets = [{
+		__path__    = "/var/log/social-media-api/social-media-api.log",
+		service     = "social-media-api",
+		environment = "local",
+	}]
+}
+
+loki.source.file "app" {
+	targets    = local.file_match.app.targets
+	forward_to = [loki.process.app.receiver]
+}
+
+loki.process "app" {
+	stage.json {
+		expressions = {
+			level     = "level",
+			timestamp = "timestamp",
+		}
+	}
+
+	// Time of the record itself, not the time of reading.
+	stage.timestamp {
+		source = "timestamp"
+		format = "RFC3339Nano"
+	}
+
+	stage.labels {
+		values = {level = ""}
+	}
+
+	// Only labels with few values. request_id, actor_id and friendship_offer_id stay in the JSON line:
+	// as labels they would create a new stream for almost every record.
+	stage.label_keep {
+		values = ["service", "environment", "level"]
+	}
+
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
